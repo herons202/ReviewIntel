@@ -51,7 +51,7 @@ export default function DashboardPage() {
         const { data: reviews, error } = await supabase
           .from('reviews')
           .select('sentiment, date, branch')
-          .not('sentiment', 'is', null);
+          .eq('user_id', session.user.id);
 
         if (error) {
           console.error('Fetch error:', error);
@@ -65,6 +65,8 @@ export default function DashboardPage() {
             negative: 0,
             neutral: 0,
             total: 0,
+            analyzedCount: 0,
+            unanalyzedCount: 0,
             positivePercentage: 0,
             negativePercentage: 0,
             neutralPercentage: 0,
@@ -73,25 +75,30 @@ export default function DashboardPage() {
           return;
         }
 
-        // Calculate stats
-        const positive = reviews.filter((r) => r.sentiment === 'positive').length;
-        const negative = reviews.filter((r) => r.sentiment === 'negative').length;
-        const neutral = reviews.filter((r) => r.sentiment === 'neutral').length;
-        const total = reviews.length;
+        const analyzedReviews = reviews.filter((r) => r.sentiment);
+        const analyzedTotal = analyzedReviews.length;
+        const unanalyzedCount = reviews.length - analyzedTotal;
+
+        // Calculate stats from analyzed reviews
+        const positive = analyzedReviews.filter((r) => r.sentiment === 'positive').length;
+        const negative = analyzedReviews.filter((r) => r.sentiment === 'negative').length;
+        const neutral = analyzedReviews.filter((r) => r.sentiment === 'neutral').length;
 
         setStats({
           positive,
           negative,
           neutral,
-          total,
-          positivePercentage: total > 0 ? Math.round((positive / total) * 100) : 0,
-          negativePercentage: total > 0 ? Math.round((negative / total) * 100) : 0,
-          neutralPercentage: total > 0 ? Math.round((neutral / total) * 100) : 0,
+          total: reviews.length,
+          analyzedCount: analyzedTotal,
+          unanalyzedCount,
+          positivePercentage: analyzedTotal > 0 ? Math.round((positive / analyzedTotal) * 100) : 0,
+          negativePercentage: analyzedTotal > 0 ? Math.round((negative / analyzedTotal) * 100) : 0,
+          neutralPercentage: analyzedTotal > 0 ? Math.round((neutral / analyzedTotal) * 100) : 0,
         });
 
-        // Calculate trend
+        // Calculate trend from analyzed reviews
         const trendMap = new Map();
-        reviews.forEach((review: any) => {
+        analyzedReviews.forEach((review: any) => {
           const date = new Date(review.date).toLocaleDateString('id-ID');
           if (!trendMap.has(date)) {
             trendMap.set(date, { date, positive: 0, negative: 0, neutral: 0 });
@@ -103,9 +110,9 @@ export default function DashboardPage() {
         });
         setTrend(Array.from(trendMap.values()));
 
-        // Calculate branches
+        // Calculate branches from analyzed reviews
         const branchMap = new Map();
-        reviews.forEach((review: any) => {
+        analyzedReviews.forEach((review: any) => {
           const branch = review.branch || 'Unknown';
           if (!branchMap.has(branch)) {
             branchMap.set(branch, { branch, positive: 0, negative: 0, neutral: 0, total: 0 });
@@ -194,13 +201,23 @@ export default function DashboardPage() {
 
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-8">
         <h3 className="text-lg font-bold text-blue-900 mb-2">🤖 AI Sentiment Analysis</h3>
-        <p className="text-blue-700 mb-4">Click button to analyze sentiment of all reviews uploaded</p>
+        <p className="text-blue-700 mb-4">
+          {stats?.unanalyzedCount > 0
+            ? `Terdapat ${stats.unanalyzedCount} review yang belum dianalisis sentimennya (dari total ${stats.total} reviews).`
+            : stats?.total > 0
+            ? `Semua ${stats.total} review telah selesai dianalisis.`
+            : 'Belum ada review yang diupload. Silakan upload dataset review terlebih dahulu.'}
+        </p>
         <button
           onClick={handleAnalyze}
-          disabled={analyzing}
-          className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition font-semibold disabled:opacity-50"
+          disabled={analyzing || (stats && stats.unanalyzedCount === 0)}
+          className="bg-blue-600 text-white px-8 py-3 rounded-lg hover:bg-blue-700 transition font-semibold disabled:opacity-50 cursor-pointer"
         >
-          {analyzing ? 'Analyzing...' : 'Start AI Analysis'}
+          {analyzing
+            ? 'Analyzing...'
+            : stats?.unanalyzedCount > 0
+            ? `Mulai Analisis AI (${stats.unanalyzedCount} review baru)`
+            : 'Semua Review Sudah Dianalisis'}
         </button>
       </div>
 
