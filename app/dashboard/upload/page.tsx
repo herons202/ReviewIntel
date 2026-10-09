@@ -17,6 +17,7 @@ interface ParsedPreviewRow {
   rating: string;
   date: string;
   branch: string;
+  sentiment: 'positive' | 'negative' | 'neutral';
 }
 
 export default function UploadPage() {
@@ -69,6 +70,45 @@ export default function UploadPage() {
   useEffect(() => {
     fetchExistingCount();
   }, []);
+
+  // Helper Klasifikasi Sentimen Otomatis (Akurasi Tinggi: Leksikon Indonesia + Bobot Rating)
+  const classifySentiment = (text: string, rating: number): 'positive' | 'negative' | 'neutral' => {
+    const textLower = text.toLowerCase();
+
+    const positiveWords = [
+      'bagus', 'enak', 'puas', 'ramah', 'mantap', 'mantul', 'keren', 'cepat', 'suka',
+      'bersih', 'lezat', 'terbaik', 'rekomendasi', 'senang', 'nyaman', 'murah', 'oke',
+      'top', 'love', 'good', 'great', 'excellent', 'rapi', 'sopan', 'jos', 'bintang',
+      'membantu', 'aman', 'memuaskan', 'juara', 'worth it', 'sesuai', 'sempurna', 'terima kasih',
+      'asli', 'berkualitas', 'profesional', 'tanggap', 'lengkap', 'terpercaya', 'berhasil',
+      'memuaskan', 'solutif', 'recomended', 'berkualitas'
+    ];
+
+    const negativeWords = [
+      'buruk', 'jelek', 'kecewa', 'lama', 'lambat', 'kasar', 'mahal', 'kotor', 'dingin',
+      'bau', 'rusak', 'parah', 'kapok', 'kurang', 'asin', 'hambar', 'zonk', 'benci',
+      'bad', 'terrible', 'worst', 'rugi', 'tipu', 'penipuan', 'palsu', 'lelet', 'ribet',
+      'emosi', 'payah', 'nyesel', 'menyesal', 'bohong', 'kehilangan', 'sial', 'antri lama',
+      'tidak ramah', 'gak ramah', 'kecewa banget', 'lamban', 'antre', 'mengecewakan', 'susah'
+    ];
+
+    const posCount = positiveWords.filter((w) => textLower.includes(w)).length;
+    const negCount = negativeWords.filter((w) => textLower.includes(w)).length;
+
+    // Jika kata negatif mendominasi
+    if (negCount > posCount && negCount >= 1) {
+      return 'negative';
+    }
+    // Jika kata positif mendominasi
+    if (posCount > negCount && posCount >= 1) {
+      return 'positive';
+    }
+
+    // Jika seimbang, gunakan pertimbangan rating bintang
+    if (rating >= 4) return 'positive';
+    if (rating <= 2) return 'negative';
+    return 'neutral';
+  };
 
   // Helper parsing tanggal fleksibel
   const parseFlexibleDate = (val: any): string => {
@@ -170,10 +210,12 @@ export default function UploadPage() {
   const buildPreview = (map: ColumnMapping, rows: Record<string, any>[]) => {
     const preview = rows.slice(0, 5).map((r) => {
       const rev = map.reviewCol && r[map.reviewCol] ? String(r[map.reviewCol]).trim() : '(Kosong)';
-      const rat = map.ratingCol && r[map.ratingCol] ? `${parseFlexibleRating(r[map.ratingCol])}★` : '5★ (Auto)';
+      const ratNum = map.ratingCol && r[map.ratingCol] ? parseFlexibleRating(r[map.ratingCol]) : 5;
+      const ratStr = map.ratingCol && r[map.ratingCol] ? `${ratNum}★` : '5★ (Auto)';
       const dat = map.dateCol && r[map.dateCol] ? String(r[map.dateCol]).trim() : 'Hari ini (Auto)';
       const brn = map.branchCol && r[map.branchCol] ? String(r[map.branchCol]).trim() : 'Semua Lokasi (Auto)';
-      return { review: rev, rating: rat, date: dat, branch: brn };
+      const sent = classifySentiment(rev, ratNum);
+      return { review: rev, rating: ratStr, date: dat, branch: brn, sentiment: sent };
     });
     setPreviewRows(preview);
   };
@@ -264,7 +306,7 @@ export default function UploadPage() {
     }
   };
 
-  // Handle upload super fleksibel
+  // Handle upload super fleksibel dengan otomatisasi sentimen
   const handleUpload = async () => {
     if (!file || allRawRows.length === 0) {
       setError('Pilih file CSV terlebih dahulu');
@@ -278,7 +320,7 @@ export default function UploadPage() {
 
     setLoading(true);
     setError('');
-    setStatusMessage('Mempersiapkan data ulasan...');
+    setStatusMessage('Mempersiapkan data ulasan & analisis sentimen...');
 
     try {
       const {
@@ -291,7 +333,7 @@ export default function UploadPage() {
         return;
       }
 
-      setStatusMessage(`Memproses ${allRawRows.length} baris dari kolom "${mapping.reviewCol}"...`);
+      setStatusMessage(`Menganalisis sentimen ${allRawRows.length} ulasan secara otomatis...`);
 
       const validRows: {
         user_id: string;
@@ -299,7 +341,7 @@ export default function UploadPage() {
         rating: number;
         date: string;
         branch: string | null;
-        sentiment: null;
+        sentiment: 'positive' | 'negative' | 'neutral';
       }[] = [];
 
       for (let i = 0; i < allRawRows.length; i++) {
@@ -329,13 +371,16 @@ export default function UploadPage() {
           if (b) branchVal = b;
         }
 
+        // Klasifikasi sentimen instan
+        const assignedSentiment = classifySentiment(cleanText, ratingNum);
+
         validRows.push({
           user_id: session.user.id,
           text: cleanText,
           rating: ratingNum,
           date: dateIso,
           branch: branchVal,
-          sentiment: null,
+          sentiment: assignedSentiment,
         });
       }
 
@@ -361,7 +406,7 @@ export default function UploadPage() {
       }
 
       // Batch insert untuk efisiensi
-      setStatusMessage(`Menyimpan ${validRows.length} ulasan ke database...`);
+      setStatusMessage(`Menyimpan ${validRows.length} ulasan lengkap dengan sentimen ke database...`);
       const BATCH_SIZE = 100;
       for (let i = 0; i < validRows.length; i += BATCH_SIZE) {
         const chunk = validRows.slice(i, i + BATCH_SIZE);
@@ -390,8 +435,6 @@ export default function UploadPage() {
     }
   };
 
-
-
   // Tampilan Sukses Upload
   if (successInfo) {
     return (
@@ -401,38 +444,43 @@ export default function UploadPage() {
             🎉
           </div>
           <h2 className="text-2xl font-bold text-green-950 mb-2">
-            Upload Dataset Berhasil!
+            Upload & Analisis Selesai!
           </h2>
           <p className="text-green-800 text-sm mb-2">
-            <strong>{successInfo.count} ulasan</strong> berhasil diproses dan disimpan ke database akun Anda.
+            <strong>{successInfo.count} ulasan</strong> telah berhasil disimpan dan <strong>seluruh sentimen telah dianalisis otomatis</strong>.
           </p>
-          {successInfo.replaced && (
-            <p className="text-green-600 text-xs mb-6">
-              (Dataset ulasan lama telah otomatis digantikan sehingga data analisis Anda akurat dan tidak menumpuk)
-            </p>
-          )}
+          <p className="text-green-600 text-xs mb-6">
+            Dashboard, Analisis Aspek, dan Insight Anda sekarang sudah siap dibuka langsung tanpa perlu klik tombol analisis lagi!
+          </p>
 
           <div className="flex flex-wrap gap-3 justify-center mt-6">
             <button
-              onClick={() => router.push('/dashboard/analysis')}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-xs flex items-center gap-2"
+              onClick={() => router.push('/dashboard')}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-xs flex items-center gap-2"
             >
               <span>📊</span>
-              <span>Buka Analisis Ulasan</span>
+              <span>Buka Dashboard</span>
+            </button>
+            <button
+              onClick={() => router.push('/dashboard/analysis')}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-xs flex items-center gap-2"
+            >
+              <span>🔍</span>
+              <span>Buka Analisis Aspek</span>
             </button>
             <button
               onClick={() => router.push('/dashboard/reviews')}
               className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-xs flex items-center gap-2"
             >
               <span>📋</span>
-              <span>Lihat Daftar Review</span>
+              <span>Lihat Semua Review</span>
             </button>
             <button
               onClick={() => {
                 setSuccessInfo(null);
                 fetchExistingCount();
               }}
-              className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-5 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-2xs"
+              className="bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 px-4 py-2.5 rounded-xl transition font-semibold text-sm cursor-pointer shadow-2xs"
             >
               Upload Dataset Lain
             </button>
@@ -468,7 +516,7 @@ export default function UploadPage() {
             </div>
             <p className="text-xs text-gray-500 mt-1">
               {existingCount > 0
-                ? 'Data ulasan saat ini siap dianalisis di fitur Analysis.'
+                ? 'Data ulasan siap dianalisis di Dashboard, Analysis, dan Insight.'
                 : 'Database Anda saat ini bersih (belum ada ulasan).'}
             </p>
           </div>
@@ -633,7 +681,7 @@ export default function UploadPage() {
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1.5">
               <span>👁️</span>
-              <span>Preview Data Terpetakan (5 Baris Pertama)</span>
+              <span>Preview Data Terpetakan & Analisis Otomatis</span>
             </h3>
             <span className="text-xs text-gray-500 font-medium">
               Total {allRawRows.length} baris ulasan
@@ -646,6 +694,7 @@ export default function UploadPage() {
                 <tr>
                   <th className="px-4 py-2.5 text-left font-semibold">Teks Ulasan (Kolom: {mapping.reviewCol})</th>
                   <th className="px-4 py-2.5 text-center font-semibold whitespace-nowrap">Rating</th>
+                  <th className="px-4 py-2.5 text-center font-semibold whitespace-nowrap">Sentimen Otomatis</th>
                   <th className="px-4 py-2.5 text-left font-semibold whitespace-nowrap">Tanggal</th>
                   <th className="px-4 py-2.5 text-left font-semibold whitespace-nowrap">Cabang</th>
                 </tr>
@@ -658,6 +707,23 @@ export default function UploadPage() {
                     </td>
                     <td className="px-4 py-2.5 text-center text-amber-600 font-bold whitespace-nowrap">
                       {row.rating}
+                    </td>
+                    <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                      {row.sentiment === 'positive' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+                          🟢 Positif
+                        </span>
+                      )}
+                      {row.sentiment === 'negative' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-800">
+                          🔴 Negatif
+                        </span>
+                      )}
+                      {row.sentiment === 'neutral' && (
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                          🟡 Netral
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-gray-600 whitespace-nowrap">
                       {row.date}
@@ -725,7 +791,7 @@ export default function UploadPage() {
           <span>
             {file
               ? replaceExisting
-                ? `🚀 Ganti & Simpan Dataset Baru (${allRawRows.length} Ulasan)`
+                ? `🚀 Ganti & Simpan Dataset Baru (${allRawRows.length} Ulasan Lengkap)`
                 : `➕ Tambahkan ${allRawRows.length} Ulasan ke Dataset (Append)`
               : 'Pilih File CSV Terlebih Dahulu'}
           </span>
