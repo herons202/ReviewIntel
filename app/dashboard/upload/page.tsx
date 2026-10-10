@@ -92,21 +92,30 @@ export default function UploadPage() {
       'tidak ramah', 'gak ramah', 'kecewa banget', 'lamban', 'antre', 'mengecewakan', 'susah'
     ];
 
+    // Aturan Tegas: Rating Bintang Menentukan Kategori Sentimen
+    // Bintang 4-5 = Positif (Pujian / Kepuasan Pelanggan)
+    if (rating >= 4) {
+      return 'positive';
+    }
+    // Bintang 1-2 = Negatif (Keluhan / Kritik Pelanggan)
+    if (rating >= 1 && rating <= 2) {
+      return 'negative';
+    }
+    // Bintang 3 = Netral (Objektif / Tidak Memuji & Tidak Menjatuhkan)
+    if (rating === 3) {
+      return 'neutral';
+    }
+
+    // Fallback khusus jika kolom rating tidak tersedia pada data:
     const posCount = positiveWords.filter((w) => textLower.includes(w)).length;
     const negCount = negativeWords.filter((w) => textLower.includes(w)).length;
 
-    // Jika kata negatif mendominasi
-    if (negCount > posCount && negCount >= 1) {
-      return 'negative';
-    }
-    // Jika kata positif mendominasi
-    if (posCount > negCount && posCount >= 1) {
+    if (posCount > negCount) {
       return 'positive';
     }
-
-    // Jika seimbang, gunakan pertimbangan rating bintang
-    if (rating >= 4) return 'positive';
-    if (rating <= 2) return 'negative';
+    if (negCount > posCount) {
+      return 'negative';
+    }
     return 'neutral';
   };
 

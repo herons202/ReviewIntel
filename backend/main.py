@@ -601,9 +601,9 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
                 }
             },
             {
-                "platform": "Media Sosial - Instagram & TikTok (UGC & Traveler Mentions)",
-                "platform_id": "instagram_tiktok",
-                "sample_count": max(20, total // 2),
+                "platform": "Media Sosial - Instagram (UGC Visual & Reels Pengalaman)",
+                "platform_id": "instagram",
+                "sample_count": max(20, total // 3),
                 "sentiment": {
                     "positive": min(round(pos_pct + 4, 2), 90.0),
                     "neutral": max(round(neu_pct - 2, 2), 6.0),
@@ -611,17 +611,42 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
                 },
                 "narratives": {
                     "positive": [
-                        "Video reels rekomendasi staycation hotel yang estetik dan ramah anak.",
-                        "Spot foto menarik di area lobby, kolam renang, dan restoran.",
-                        "Promo paket liburan akhir pekan dan diskon member loyalty."
+                        "Foto dan video reels estetika lobby, kamar hotel, dan kolam renang yang menarik.",
+                        "Spot foto instagramable yang disukai traveler dan keluarga saat berlibur.",
+                        "Informasi program promo paket liburan akhir pekan dan diskon membership."
                     ],
                     "neutral": [
-                        "Komentar menanyakan rate harga per malam di high season.",
-                        "Rekomendasi pilihan kamar dengan view kota terbaik."
+                        "Komentar menanyakan rate harga per malam di high season dan tipe kamar.",
+                        "Rekomendasi pilihan kamar dengan pemandangan kota terbaik."
                     ],
                     "negative": [
-                        "Ulasan video keluhan fasilitas kamar yang tidak sesuai ekspektasi harga.",
-                        "Komentar mengenai lambatnya respons admin media sosial untuk reservasi."
+                        "Keluhan fasilitas kamar asli yang dirasa berbeda dengan visual promosi foto.",
+                        "Komentar mengenai lambatnya respons admin akun dalam membalas direct message (DM)."
+                    ]
+                }
+            },
+            {
+                "platform": "Media Sosial - TikTok (Video Review, Rekomendasi FYP & Staycation)",
+                "platform_id": "tiktok",
+                "sample_count": max(20, total // 3),
+                "sentiment": {
+                    "positive": min(round(pos_pct + 3, 2), 88.0),
+                    "neutral": max(round(neu_pct - 1, 2), 7.0),
+                    "negative": max(round(neg_pct - 2, 2), 5.0)
+                },
+                "narratives": {
+                    "positive": [
+                        "Video review FYP yang merekomendasikan hotel ramah anak dan sarapan enak.",
+                        "Tips mendapatkan kamar luas dan fasilitas lengkap dengan budget terjangkau.",
+                        "Ulasan konten kreator mengenai kenyamanan kasur dan kebersihan kamar mandi."
+                    ],
+                    "neutral": [
+                        "Perbandingan harga antara memesan langsung vs aplikasi travel online.",
+                        "Pertanyaan mengenai peraturan jam check-in dan deposit menginap."
+                    ],
+                    "negative": [
+                        "Video keluhan antrean check-in yang cukup panjang di jam sibuk sore hari.",
+                        "Ulasan kritik pendingin ruangan (AC) yang kurang dingin saat pertama masuk kamar."
                     ]
                 }
             },
@@ -1061,9 +1086,9 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
       }}
     }},
     {{
-      "platform": "Media Sosial - Instagram & TikTok (UGC & Komunitas)",
-      "platform_id": "instagram_tiktok",
-      "sample_count": {max(20, total_reviews // 2)},
+      "platform": "Media Sosial - Instagram (UGC Visual, Reels & Pengalaman Menginap)",
+      "platform_id": "instagram",
+      "sample_count": {max(20, total_reviews // 3)},
       "sentiment": {{
         "positive": {min(round(pos_pct + 4, 1), 90.0)},
         "neutral": {max(round(neu_pct - 2, 1), 5.0)},
@@ -1071,14 +1096,38 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
       }},
       "narratives": {{
         "positive": [
-          "Poin impresi positif pengalaman staycation/layanan di medsos 1",
-          "Poin impresi positif di medsos 2"
+          "Foto dan reels estetika fasilitas, kamar, dan suasana liburan 1",
+          "Rekomendasi spot menarik dan info promo kamar"
         ],
         "neutral": [
-          "Poin interaksi atau pertanyaan netral di medsos 1"
+          "Pertanyaan seputar ketersediaan tipe kamar dan rate harga"
         ],
         "negative": [
-          "Poin feedback kritis di medsos 1"
+          "Kritik fasilitas asli yang berbeda dari foto promosi",
+          "Respon admin akun saat dihubungi via DM"
+        ]
+      }}
+    }},
+    {{
+      "platform": "Media Sosial - TikTok (Video Review, Rekomendasi FYP & Tren)",
+      "platform_id": "tiktok",
+      "sample_count": {max(20, total_reviews // 3)},
+      "sentiment": {{
+        "positive": {min(round(pos_pct + 3, 1), 88.0)},
+        "neutral": {max(round(neu_pct - 1, 1), 6.0)},
+        "negative": {max(round(neg_pct - 2, 1), 6.0)}
+      }},
+      "narratives": {{
+        "positive": [
+          "Video review FYP yang memuji kebersihan dan sarapan lezat 1",
+          "Tips menginap hemat dan pengalaman staycation ramah keluarga"
+        ],
+        "neutral": [
+          "Diskusi perbandingan harga booking langsung vs aplikasi"
+        ],
+        "negative": [
+          "Video keluhan antrean check-in atau pendingin ruangan (AC)",
+          "Ulasan ketidakpuasan waktu tunggu fasilitas"
         ]
       }}
     }},
