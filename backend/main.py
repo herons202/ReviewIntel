@@ -602,7 +602,7 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
             },
             {
                 "platform": "Media Sosial - Instagram & TikTok (UGC & Traveler Mentions)",
-                "platform_id": "social",
+                "platform_id": "instagram_tiktok",
                 "sample_count": max(20, total // 2),
                 "sentiment": {
                     "positive": min(round(pos_pct + 4, 2), 90.0),
@@ -622,6 +622,57 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
                     "negative": [
                         "Ulasan video keluhan fasilitas kamar yang tidak sesuai ekspektasi harga.",
                         "Komentar mengenai lambatnya respons admin media sosial untuk reservasi."
+                    ]
+                }
+            },
+            {
+                "platform": "Media Sosial - Twitter / X (Percakapan & Keluhan Publik)",
+                "platform_id": "twitter",
+                "sample_count": max(15, total // 3),
+                "sentiment": {
+                    "positive": min(round(pos_pct - 2, 2), 85.0),
+                    "neutral": max(round(neu_pct + 4, 2), 10.0),
+                    "negative": min(round(neg_pct + 2, 2), 50.0)
+                },
+                "narratives": {
+                    "positive": [
+                        "Rekomendasi hotel nyaman dan strategis untuk nonton konser atau staycation.",
+                        "Pujian pelayanan staf yang ramah dan membantu saat check-in darurat.",
+                        "Tips mendapatkan promo rate diskon kamar melalui aplikasi booking."
+                    ],
+                    "neutral": [
+                        "Pertanyaan seputar jam operasional kolam renang dan ketersediaan sarapan.",
+                        "Diskusi rute transportasi umum terdekat menuju lokasi hotel."
+                    ],
+                    "negative": [
+                        "Cuitan komplain waktu antrean proses check-in yang lambat di jam sibuk sore hari.",
+                        "Keluhan harga makanan dan minuman hotel yang dianggap terlalu tinggi dibanding sekitar.",
+                        "Kritik respon admin akun official yang lambat membalas mention kendala tamu."
+                    ]
+                }
+            },
+            {
+                "platform": "Media Sosial - Facebook (Komunitas & Ulasan Halaman)",
+                "platform_id": "facebook",
+                "sample_count": max(20, total // 3),
+                "sentiment": {
+                    "positive": min(round(pos_pct + 2, 2), 88.0),
+                    "neutral": max(round(neu_pct - 1, 2), 7.0),
+                    "negative": max(round(neg_pct - 1, 2), 5.0)
+                },
+                "narratives": {
+                    "positive": [
+                        "Ulasan positif di grup traveler keluarga mengenai fasilitas kolam renang anak.",
+                        "Pujian variasi menu sarapan pagi yang lezat dan cocok untuk lidah keluarga.",
+                        "Rekomendasi paket staycation akhir pekan dengan suasana nyaman."
+                    ],
+                    "neutral": [
+                        "Pertanyaan ketersediaan connecting room untuk rombongan keluarga besar.",
+                        "Info kapasitas area parkir kendaraan dan akses bus pariwisata."
+                    ],
+                    "negative": [
+                        "Ulasan komplain kebersihan sprei atau pendingin ruangan (AC) yang kurang dingin.",
+                        "Keluhan mengenai prosedur reschedule tanggal menginap yang dinilai cukup rumit."
                     ]
                 }
             }
@@ -1011,7 +1062,7 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
     }},
     {{
       "platform": "Media Sosial - Instagram & TikTok (UGC & Komunitas)",
-      "platform_id": "social",
+      "platform_id": "instagram_tiktok",
       "sample_count": {max(20, total_reviews // 2)},
       "sentiment": {{
         "positive": {min(round(pos_pct + 4, 1), 90.0)},
@@ -1020,7 +1071,7 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
       }},
       "narratives": {{
         "positive": [
-          "Poin impresi positif pengalaman staycation di medsos 1",
+          "Poin impresi positif pengalaman staycation/layanan di medsos 1",
           "Poin impresi positif di medsos 2"
         ],
         "neutral": [
@@ -1028,6 +1079,52 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
         ],
         "negative": [
           "Poin feedback kritis di medsos 1"
+        ]
+      }}
+    }},
+    {{
+      "platform": "Media Sosial - Twitter / X (Percakapan Cepat & Komplain Publik)",
+      "platform_id": "twitter",
+      "sample_count": {max(15, total_reviews // 3)},
+      "sentiment": {{
+        "positive": {min(round(pos_pct - 2, 1), 85.0)},
+        "neutral": {max(round(neu_pct + 4, 1), 8.0)},
+        "negative": {min(round(neg_pct + 2, 1), 50.0)}
+      }},
+      "narratives": {{
+        "positive": [
+          "Rekomendasi dan testimoni positif pengguna di Twitter/X 1",
+          "Tips dan info promo yang dibagikan warganet"
+        ],
+        "neutral": [
+          "Pertanyaan seputar fasilitas, lokasi, atau jam operasional"
+        ],
+        "negative": [
+          "Keluhan pelayanan atau antrean yang disampaikan di Twitter/X",
+          "Kritik respon admin akun saat ada kendala"
+        ]
+      }}
+    }},
+    {{
+      "platform": "Media Sosial - Facebook (Komunitas & Ulasan Halaman Publik)",
+      "platform_id": "facebook",
+      "sample_count": {max(20, total_reviews // 3)},
+      "sentiment": {{
+        "positive": {min(round(pos_pct + 2, 1), 88.0)},
+        "neutral": {max(round(neu_pct - 1, 1), 6.0)},
+        "negative": {max(round(neg_pct - 1, 1), 6.0)}
+      }},
+      "narratives": {{
+        "positive": [
+          "Ulasan positif di grup komunitas keluarga mengenai kenyamanan tempat",
+          "Pujian paket liburan atau sarapan yang ramah keluarga"
+        ],
+        "neutral": [
+          "Pertanyaan ketersediaan fasilitas untuk rombongan"
+        ],
+        "negative": [
+          "Keluhan kebersihan atau fasilitas yang kurang optimal",
+          "Kendala proses reservasi atau reschedule"
         ]
       }}
     }}
