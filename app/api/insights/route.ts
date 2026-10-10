@@ -19,7 +19,8 @@ export async function POST(request: NextRequest) {
       .from('reviews')
       .select('id, text, rating, date, branch, sentiment')
       .eq('user_id', user_id)
-      .order('date', { ascending: false });
+      .order('date', { ascending: false })
+      .limit(1000);
 
     if (branch && branch !== 'all') {
       query = query.eq('branch', branch);
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          reviews: reviews.slice(0, 100), // Analisis hingga 100 ulasan representatif
+          reviews: reviews.slice(0, 500), // Analisis komprehensif hingga 500 ulasan
           industry_hint: industry_hint || null,
         }),
       });

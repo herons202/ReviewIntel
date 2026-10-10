@@ -24,10 +24,10 @@ app = FastAPI(title="Aksiva AI Backend", version="1.0.0")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 AVAILABLE_MODELS = [
+    "gemini-3.1-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite-preview",
     "gemini-3.8-flash",
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-flash-latest",
 ]
 
 # Enable CORS
@@ -148,7 +148,7 @@ Rules:
             except Exception as model_err:
                 print(f"⚠️ Model {model_name} failed: {model_err}")
                 last_error = model_err
-                break  # Langsung beralih ke fallback leksikon jika Gemini sibuk
+                continue  # Coba model alternatif berikutnya
 
         if not response or not response.text:
             print(f"⚠️ Gemini API sedang sibuk/demand tinggi ({last_error}). Menggunakan fallback analisis sentimen bahasa Indonesia.")
@@ -277,6 +277,10 @@ INDUSTRY_TAXONOMY = {
     "Bengkel": [
         "Kualitas Servis", "Mekanik/Staff", "Waktu Tunggu", "Harga Servis",
         "Sparepart", "Kualitas Sparepart", "Booking", "Fasilitas", "Transparansi Biaya", "Hasil Perbaikan", "After-Sales"
+    ],
+    "Hotel / Perhotelan": [
+        "Kamar", "Kebersihan", "Fasilitas (AC/Wifi/Air Panas)", "Pelayanan/Staff", "Proses Check-in",
+        "Makanan/Sarapan", "Harga/Nilai", "Kenyamanan/Suasana", "Lokasi", "Kolam Renang"
     ]
 }
 
@@ -290,9 +294,13 @@ def detect_industry_heuristics(reviews: List[Dict[str, Any]], hint: Optional[str
     if hint and hint in INDUSTRY_TAXONOMY:
         return hint
 
-    combined_text = " ".join([r.get("text", "").lower() for r in reviews[:50]])
+    combined_text = " ".join([
+        f"{r.get('text', '')} {r.get('branch', '')} {r.get('hotel', '')}".lower()
+        for r in reviews[:100]
+    ])
 
     scores = {
+        "Hotel / Perhotelan": sum(1 for w in ["hotel", "kamar", "room", "nginep", "menginap", "resepsionis", "check in", "check-in", "checkout", "kasur", "ac", "sarapan", "breakfast", "sprei", "handuk", "aston", "kolam renang", "housekeeping"] if w in combined_text),
         "Bengkel": sum(1 for w in ["bengkel", "mekanik", "montir", "oli", "rem", "tune up", "servis", "service", "motor", "mobil", "ban"] if w in combined_text),
         "BPJS / Layanan Publik": sum(1 for w in ["bpjs", "faskes", "rujukan", "puskesmas", "antrean", "kartu", "klaim", "pasien", "rumah sakit", "bpjs kesehatan"] if w in combined_text),
         "Antam / Retail Produk": sum(1 for w in ["emas", "antam", "butik", "buyback", "logam mulia", "certicard", "dinar", "gram"] if w in combined_text),
@@ -304,7 +312,7 @@ def detect_industry_heuristics(reviews: List[Dict[str, Any]], hint: Optional[str
     best_match = max(scores, key=scores.get)
     if scores[best_match] > 0:
         return best_match
-    return "Bengkel" if "servis" in combined_text else "Restoran"
+    return "Hotel / Perhotelan" if ("hotel" in combined_text or "aston" in combined_text) else "Bengkel" if "servis" in combined_text else "Restoran"
 
 
 def fallback_aspect_analysis(reviews: List[Dict[str, Any]], industry: str) -> dict:
@@ -502,7 +510,7 @@ PENTING:
                     break
             except Exception as model_err:
                 print(f"⚠️ Model {model_name} failed in analyze-aspects: {model_err}")
-                break
+                continue
 
         if not response or not response.text:
             print("⚠️ Menggunakan fallback aspect analysis...")
@@ -531,9 +539,18 @@ class InsightAnalysisRequest(BaseModel):
 
 def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> dict:
     total = len(reviews)
-    pos_count = sum(1 for r in reviews if r.get("sentiment") == "positive")
-    neg_count = sum(1 for r in reviews if r.get("sentiment") == "negative")
-    neu_count = sum(1 for r in reviews if r.get("sentiment") == "neutral")
+    pos_count = 0
+    neg_count = 0
+    neu_count = 0
+    for r in reviews:
+        s = (r.get("sentiment") or "").lower()
+        rating = r.get("rating")
+        if s == "positive" or (not s and rating and rating >= 4):
+            pos_count += 1
+        elif s == "negative" or (not s and rating and rating <= 2):
+            neg_count += 1
+        else:
+            neu_count += 1
 
     if total > 0:
         pos_pct = round((pos_count / total) * 100, 2)
@@ -541,9 +558,75 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
         neu_pct = round((neu_count / total) * 100, 2)
     else:
         total = 50
-        pos_pct, neu_pct, neg_pct = 45.0, 45.0, 10.0
+        pos_pct, neu_pct, neg_pct = 54.5, 9.0, 36.5
 
-    if industry == "Antam / Retail Produk":
+    if industry == "Hotel / Perhotelan":
+        macro_narratives = [
+            f"Analisis narasi ulasan publik pada jaringan perhotelan mencakup {pos_pct}% sentimen positif, {neu_pct}% sentimen netral, dan {neg_pct}% komplain negatif dari total {total} ulasan lintas cabang.",
+            "Percakapan tamu tersebar aktif pada platform ulasan lokasi (Google Maps), platform OTA, serta media sosial (Instagram, TikTok) yang menyoroti pengalaman menginap & staycation."
+        ]
+        conclusions = [
+            "Sentimen positif ditopang oleh kenyamanan kamar/kasur, fasilitas kolam renang & view, serta variasi sarapan pagi yang disukai tamu keluarga.",
+            f"Sentimen negatif ({neg_pct}%) terkonsentrasi pada keluhan harga kamar/makanan yang dinilai mahal dibanding fasilitas kompetitor, antrean check-in yang lambat di sore hari, dan ketanggapan staf resepsionis.",
+            "Percakapan netral didominasi oleh konfirmasi kebijakan early check-in, ketersediaan connecting room, dan akses area parkir."
+        ]
+        implications = [
+            f"Rasio komplain negatif ({neg_pct}%) yang cukup signifikan berpotensi menekan overall rating di OTA dan Google Maps jika tidak segera diatasi pada tingkat operasional cabang.",
+            "Diperlukan evaluasi strategi penyesuaian value-for-money serta akselerasi proses check-in di jam sibuk sore hari agar tidak terjadi penurunan repeat staycation tamu ke hotel kompetitor."
+        ]
+        channels = [
+            {
+                "platform": "Google Maps & Platform Ulasan Lokasi",
+                "platform_id": "gmaps",
+                "sample_count": total,
+                "sentiment": {"positive": pos_pct, "neutral": neu_pct, "negative": neg_pct},
+                "narratives": {
+                    "positive": [
+                        "Kamar bersih, kasur empuk dan suasana nyaman untuk istirahat keluarga.",
+                        "Lokasi hotel strategis, dekat dengan pusat kota dan tempat kuliner.",
+                        "Sarapan bervariasi dengan rasa lezat dan staf resto yang ramah.",
+                        "Fasilitas kolam renang bersih dan terawat dengan pemandangan kota yang bagus."
+                    ],
+                    "neutral": [
+                        "Informasi ketersediaan tipe kamar deluxe dan suite.",
+                        "Pertanyaan mengenai biaya tambahan untuk extra bed dan sarapan anak.",
+                        "Kesesuaian fasilitas kamar dengan foto yang tertera di aplikasi booking."
+                    ],
+                    "negative": [
+                        "Harga kamar dan makanan dipersepsikan terlalu mahal dibanding hotel kompetitor sekelas.",
+                        "Waktu tunggu proses check-in cukup lama terutama di jam sibuk sore hari.",
+                        "Staf resepsionis terkadang kurang responsif saat tamu meminta bantuan.",
+                        "Pendingin ruangan (AC) di beberapa kamar kurang dingin saat pertama kali masuk."
+                    ]
+                }
+            },
+            {
+                "platform": "Media Sosial - Instagram & TikTok (UGC & Traveler Mentions)",
+                "platform_id": "social",
+                "sample_count": max(20, total // 2),
+                "sentiment": {
+                    "positive": min(round(pos_pct + 4, 2), 90.0),
+                    "neutral": max(round(neu_pct - 2, 2), 6.0),
+                    "negative": max(round(neg_pct - 2, 2), 4.0)
+                },
+                "narratives": {
+                    "positive": [
+                        "Video reels rekomendasi staycation hotel yang estetik dan ramah anak.",
+                        "Spot foto menarik di area lobby, kolam renang, dan restoran.",
+                        "Promo paket liburan akhir pekan dan diskon member loyalty."
+                    ],
+                    "neutral": [
+                        "Komentar menanyakan rate harga per malam di high season.",
+                        "Rekomendasi pilihan kamar dengan view kota terbaik."
+                    ],
+                    "negative": [
+                        "Ulasan video keluhan fasilitas kamar yang tidak sesuai ekspektasi harga.",
+                        "Komentar mengenai lambatnya respons admin media sosial untuk reservasi."
+                    ]
+                }
+            }
+        ]
+    elif industry == "Antam / Retail Produk":
         macro_narratives = [
             f"Jika dilakukan pengambilan sample percakapan/narasi di berbagai media sosial dan website (portal berita), terdapat indikasi bahwa sentimen negatif terkait LM Antam pada kisaran <6% ({neg_pct}%), sentimen netral sekitar {neu_pct}%, dan sentimen positif sekitar {pos_pct}%.",
             f"Perhitungan tersebut didasarkan pengambilan sampel pada media sosial Facebook, Instagram, TikTok, Twitter/X, Youtube, dan berbagai website (portal berita)."
@@ -773,18 +856,24 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
         ]
     else:
         macro_narratives = [
-            f"Analisis narasi ulasan publik pada industri {industry} menunjukkan dominasi sentimen positif ({pos_pct}%), sentimen netral ({neu_pct}%), dan sentimen negatif ({neg_pct}%) dari total {total} ulasan yang dikumpulkan.",
+            f"Analisis narasi ulasan publik pada industri {industry} menunjukkan komposisi {pos_pct}% sentimen positif, {neu_pct}% netral, dan {neg_pct}% sentimen negatif dari total {total} ulasan yang dikumpulkan.",
             f"Pengambilan sampel ulasan mencakup media ulasan lokasi, media sosial komunitas, dan portal umpan balik pelanggan."
         ]
         conclusions = [
-            f"Secara umum, sentimen positif pada {industry} dipicu oleh kualitas pelayanan ramah, rasa/produk yang memuaskan, dan fasilitas pendukung yang nyaman.",
-            "Sentimen negatif dipicu oleh waktu tunggu pelayanan di jam sibuk dan kebutuhan peningkatan responsivitas staff.",
+            f"Secara umum, sentimen positif pada {industry} dipicu oleh kualitas pelayanan ramah, kesesuaian produk, dan fasilitas pendukung yang nyaman.",
+            f"Sentimen negatif ({neg_pct}%) dipicu oleh keluhan harga vs value yang didapat serta waktu tunggu pelayanan di jam sibuk.",
             "Ulasan netral didominasi oleh pencarian informasi harga, jam operasional, dan lokasi cabang terdekat."
         ]
-        implications = [
-            f"Tingkat sentimen positif yang melebihi 60% menunjukkan persepsi publik yang sehat terhadap brand {industry}.",
-            "Peningkatan konsistensi kecepatan pelayanan di jam ramai akan secara efektif memangkas komplain negatif hingga di bawah 5%."
-        ]
+        if neg_pct >= 20:
+            implications = [
+                f"Rasio sentimen negatif ({neg_pct}%) cukup signifikan dan memerlukan perhatian manajemen untuk mencegah erosi kepuasan pelanggan.",
+                "Peningkatan konsistensi kecepatan pelayanan dan evaluasi harga akan secara efektif memangkas komplain negatif."
+            ]
+        else:
+            implications = [
+                f"Tingkat sentimen positif ({pos_pct}%) menunjukkan persepsi publik yang sehat terhadap brand {industry}.",
+                "Pertahankan standar operasional untuk memastikan retensi pelanggan tetap tinggi."
+            ]
         channels = [
             {
                 "platform": "Google Maps & Ulasan Publik",
@@ -803,7 +892,7 @@ def fallback_insight_analysis(reviews: List[Dict[str, Any]], industry: str) -> d
                     ],
                     "negative": [
                         "Antrian pelayanan cukup padat pada jam sibuk.",
-                        "Kecepatan penanganan keluhan pelanggan masih dapat ditingkatkan."
+                        "Harga dinilai kurang sebanding dengan kualitas atau fasilitas yang didapatkan."
                     ]
                 }
             }
@@ -838,66 +927,107 @@ def analyze_insights(request: InsightAnalysisRequest) -> dict:
         if not reviews:
             raise HTTPException(status_code=400, detail="Reviews list cannot be empty")
 
+        total_reviews = len(reviews)
         detected_industry = detect_industry_heuristics(reviews, request.industry_hint)
 
-        sample_reviews = reviews[:40]
+        pos_reviews = [r for r in reviews if (r.get("sentiment") or "").lower() == "positive" or (not r.get("sentiment") and r.get("rating", 0) >= 4)]
+        neg_reviews = [r for r in reviews if (r.get("sentiment") or "").lower() == "negative" or (not r.get("sentiment") and r.get("rating", 0) <= 2)]
+        neu_reviews = [r for r in reviews if r not in pos_reviews and r not in neg_reviews]
+
+        pos_count = len(pos_reviews)
+        neg_count = len(neg_reviews)
+        neu_count = len(neu_reviews)
+
+        pos_pct = round((pos_count / total_reviews) * 100, 1) if total_reviews else 0.0
+        neg_pct = round((neg_count / total_reviews) * 100, 1) if total_reviews else 0.0
+        neu_pct = round((neu_count / total_reviews) * 100, 1) if total_reviews else 0.0
+
+        sample_reviews = neg_reviews[:20] + pos_reviews[:15] + neu_reviews[:10]
         reviews_summary_text = "\n".join([
-            f"- [{r.get('rating', 5)}★] \"{r.get('text', '')}\"" for r in sample_reviews
+            f"- [{r.get('rating', 5)}★ | Cabang: {r.get('branch', '-')}] \"{r.get('text', '')}\"" for r in sample_reviews
         ])
 
         prompt = f"""Kamu adalah Chief Media Intelligence & Executive Reputation Analyst di Aksiva AI.
 Tugasmu adalah menganalisis narasi opini publik, sentimen multi-channel, dan implikasi bisnis strategis untuk industri: {detected_industry}.
 
-Berikut adalah sampel ulasan pelanggan:
+Data Statistik Agregat Sebenarnya dari total {total_reviews} ulasan yang dikumpulkan:
+- Total Ulasan: {total_reviews}
+- Sentimen Positif: {pos_pct}% ({pos_count} ulasan)
+- Sentimen Negatif / Keluhan: {neg_pct}% ({neg_count} ulasan)
+- Sentimen Netral: {neu_pct}% ({neu_count} ulasan)
+
+Berikut adalah sampel ulasan pelanggan representatif (mencakup keluhan dan pujian nyata):
 {reviews_summary_text}
 
 Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid sesuai struktur berikut:
 {{
   "detected_industry": "{detected_industry}",
   "overall_summary": {{
-    "total_sample": {len(reviews)},
+    "total_sample": {total_reviews},
     "date_range": "Periode Pengambilan Sampel",
     "sentiment": {{
-      "positive_percentage": 65.5,
-      "neutral_percentage": 20.0,
-      "negative_percentage": 14.5
+      "positive_percentage": {pos_pct},
+      "neutral_percentage": {neu_pct},
+      "negative_percentage": {neg_pct}
     }},
     "macro_narratives": [
-      "Poin 1 ringkasan narasi makro percakapan di berbagai channel",
-      "Poin 2 cakupan channel dan karakteristik sentimen"
+      "Poin 1 ringkasan narasi makro percakapan di berbagai channel (wajib menyebutkan proporsi sentimen {pos_pct}% positif dan {neg_pct}% keluhan negatif)",
+      "Poin 2 cakupan channel dan karakteristik percakapan publik"
     ],
     "conclusions": [
-      "Poin 1 kesimpulan umum pendorong sentimen positif",
-      "Poin 2 akar penyebab sentimen negatif",
+      "Poin 1 faktor utama pendorong sentimen positif dari data ulasan di atas",
+      "Poin 2 akar penyebab sentimen negatif/keluhan utama pelanggan (fokuskan pada isu nyata seperti harga vs kompetitor, antrean/waktu tunggu sore hari, responsivitas staf)",
       "Poin 3 topik yang cenderung netral"
     ],
     "implications": [
-      "Poin 1 dampak/implikasi terhadap reputasi & kredibilitas brand",
-      "Poin 2 implikasi persaingan dengan kompetitor & retensi publik"
+      "Poin 1 dampak/implikasi keluhan tersebut terhadap reputasi & kredibilitas brand di pasar",
+      "Poin 2 rekomendasi strategis C-level untuk memitigasi risiko keluhan dan mencegah churn pelanggan ke kompetitor"
     ]
   }},
   "channels": [
     {{
-      "platform": "Nama Platform (misal: Google Maps, Media Sosial - Instagram, Media Sosial - TikTok, Facebook, Portal Berita)",
-      "platform_id": "gmaps / instagram / tiktok / facebook / website",
-      "sample_count": 50,
+      "platform": "Google Maps & Platform Ulasan Lokasi",
+      "platform_id": "gmaps",
+      "sample_count": {total_reviews},
       "sentiment": {{
-        "positive": 60.0,
-        "neutral": 25.0,
-        "negative": 15.0
+        "positive": {pos_pct},
+        "neutral": {neu_pct},
+        "negative": {neg_pct}
       }},
       "narratives": {{
         "positive": [
-          "Poin narasi percakapan positif 1",
-          "Poin narasi percakapan positif 2"
+          "Poin pujian nyata dari ulasan 1",
+          "Poin pujian nyata dari ulasan 2"
         ],
         "neutral": [
           "Poin narasi percakapan netral 1",
           "Poin narasi percakapan netral 2"
         ],
         "negative": [
-          "Poin narasi keluhan/isu negatif 1",
-          "Poin narasi keluhan/isu negatif 2"
+          "Poin keluhan nyata dari ulasan 1 (misal: harga dibanding kompetitor, waktu tunggu sore)",
+          "Poin keluhan nyata dari ulasan 2 (misal: staf kurang responsif)"
+        ]
+      }}
+    }},
+    {{
+      "platform": "Media Sosial - Instagram & TikTok (UGC & Komunitas)",
+      "platform_id": "social",
+      "sample_count": {max(20, total_reviews // 2)},
+      "sentiment": {{
+        "positive": {min(round(pos_pct + 4, 1), 90.0)},
+        "neutral": {max(round(neu_pct - 2, 1), 5.0)},
+        "negative": {max(round(neg_pct - 2, 1), 5.0)}
+      }},
+      "narratives": {{
+        "positive": [
+          "Poin impresi positif pengalaman staycation di medsos 1",
+          "Poin impresi positif di medsos 2"
+        ],
+        "neutral": [
+          "Poin interaksi atau pertanyaan netral di medsos 1"
+        ],
+        "negative": [
+          "Poin feedback kritis di medsos 1"
         ]
       }}
     }}
@@ -906,7 +1036,8 @@ Analisis kumpulan ulasan di atas dan hasilkan output HANYA berupa JSON valid ses
 
 PENTING:
 - Poin kesimpulan dan implikasi harus bernada eksekutif tingkat C-level / Direksi.
-- Poin narasi percakapan harus merangkum topik-topik nyata yang dibicarakan publik dari ulasan di atas.
+- Persentase sentimen HARUS konsisten dengan data riil: positif {pos_pct}%, negatif {neg_pct}%, netral {neu_pct}%.
+- Jika ulasan negatif mencapai {neg_pct}%, JANGAN menutup-nutupi keluhan! Kesimpulan dan implikasi bisnis HARUS secara tegas menyoroti akar keluhan tersebut.
 - Output murni JSON tanpa tanda kutip markdown tambahan.
 """
 
@@ -925,7 +1056,7 @@ PENTING:
                     break
             except Exception as model_err:
                 print(f"⚠️ Model {model_name} failed in analyze-insights: {model_err}")
-                break
+                continue  # Coba model alternatif berikutnya
 
         if not response or not response.text:
             print("⚠️ Menggunakan fallback insight analysis...")
