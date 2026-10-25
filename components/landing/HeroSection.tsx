@@ -1,58 +1,75 @@
 'use client';
 
 import Link from 'next/link';
+import {
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  TrendingUp,
+  BarChart3,
+  CheckCircle2,
+  Activity,
+} from 'lucide-react';
 
 export function HeroSection() {
   return (
-    <section className="min-h-screen bg-gradient-to-b from-blue-50 to-white flex items-center justify-center px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto text-center py-20">
-        {/* Badge */}
-        <div className="inline-block mb-6 px-4 py-2 bg-blue-100 text-blue-700 rounded-full text-sm font-medium">
-          Customer Feedback Intelligence
+    <section className="relative bg-slate-950 text-slate-100 pt-20 pb-24 px-4 sm:px-6 lg:px-8 border-b border-slate-800/80">
+      <div className="max-w-4xl mx-auto text-center relative z-10">
+        {/* Top Feature Pill */}
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-slate-900 border border-slate-800 text-blue-400 rounded-full text-xs font-semibold mb-6 shadow-sm">
+          <Sparkles className="w-3.5 h-3.5 text-blue-400" />
+          <span>Platform Intelijen Reputasi Multi-Channel</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-slate-700"></span>
+          <span className="text-slate-300 font-bold">v1.0 Ready</span>
         </div>
 
-        {/* Headline */}
-        <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6 leading-tight">
-          Turn Customer Reviews Into
-          <span className="text-blue-600"> Business Insights</span>
+        {/* Main Headline */}
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white tracking-tight leading-[1.15] mb-6">
+          Ubah Ribuan Ulasan Menjadi{' '}
+          <span className="text-blue-500 inline-block">Keputusan Bisnis Strategis</span>
         </h1>
 
-        {/* Subheadline */}
-        <p className="text-xl text-gray-600 mb-8 max-w-2xl mx-auto leading-relaxed">
-          Aksiva AI analyzes customer feedback, identifies key issues, and turns thousands of reviews into actionable business insights in minutes.
+        {/* Subtitle */}
+        <p className="text-base sm:text-lg text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed">
+          Aksiva AI menganalisis ulasan pelanggan lintas cabang dan platform secara instan.
+          Deteksi isu darurat sejak dini, evaluasi kepuasan per aspek, dan hadirkan rekomendasi operasional berbasis Google Gemini.
         </p>
 
         {/* CTA Buttons */}
-        <div className="flex flex-col sm:flex-row gap-4 justify-center mb-12">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-16">
           <Link
             href="/auth/signup"
-            className="inline-block bg-blue-600 text-white px-8 py-4 rounded-lg hover:bg-blue-700 transition font-semibold text-lg"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-blue-600 text-white px-7 py-3.5 rounded-xl hover:bg-blue-500 transition font-bold text-sm shadow-lg shadow-blue-600/25 cursor-pointer"
           >
-            Get Started Free
+            <span>Mulai Gratis Sekarang</span>
+            <ArrowRight className="w-4 h-4" />
           </Link>
-          <button
-            onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}
-            className="inline-block border-2 border-gray-300 text-gray-900 px-8 py-4 rounded-lg hover:border-gray-400 transition font-semibold text-lg"
+          <Link
+            href="/dashboard"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 border border-slate-700 bg-slate-900 text-slate-200 px-6 py-3.5 rounded-xl hover:bg-slate-800 hover:text-white transition font-semibold text-sm cursor-pointer"
           >
-            See How It Works
-          </button>
+            <Activity className="w-4 h-4 text-slate-400" />
+            <span>Jelajahi Demo Cockpit</span>
+          </Link>
         </div>
 
-        {/* Trust Indicators */}
-        <div className="text-gray-600 text-sm">
-          <p className="mb-4">Trusted by F&B, Retail, and Service Businesses</p>
-          <div className="flex justify-center gap-8 flex-wrap">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-gray-900">500+</div>
-              <div className="text-xs text-gray-500">Reviews Analyzed</div>
+        {/* Trust Badges */}
+        <div className="pt-10 border-t border-slate-800/80">
+          <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-6">
+            Dioptimalkan untuk Industri Retail, Perhotelan, Finansial & Pelayanan Publik
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+            <div className="p-5 bg-slate-900/90 rounded-2xl border border-slate-800 text-center">
+              <div className="text-2xl font-black text-white tracking-tight">10.000+</div>
+              <div className="text-xs text-slate-400 font-medium mt-1">Ulasan Teranalisis</div>
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-gray-900">85%+</div>
-              <div className="text-xs text-gray-500">AI Accuracy</div>
+            <div className="p-5 bg-slate-900/90 rounded-2xl border border-slate-800 text-center">
+              <div className="text-2xl font-black text-blue-400 tracking-tight">&lt; 3 Detik</div>
+              <div className="text-xs text-slate-400 font-medium mt-1">Pemrosesan AI Gemini</div>
             </div>
-            <div className="text-center">
-              <div className="text-2xl font-bold text-gray-900">10 mins</div>
-              <div className="text-xs text-gray-500">Average Analysis Time</div>
+            <div className="p-5 bg-slate-900/90 rounded-2xl border border-slate-800 text-center">
+              <div className="text-2xl font-black text-emerald-400 tracking-tight">100%</div>
+              <div className="text-xs text-slate-400 font-medium mt-1">Bahasa & Slang Indonesia</div>
             </div>
           </div>
         </div>

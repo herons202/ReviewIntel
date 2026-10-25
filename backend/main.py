@@ -10,9 +10,18 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel
 
-# Mengunci pembacaan file .env persis di folder tempat main.py berada
-env_path = Path(__file__).resolve().parent / ".env"
-load_dotenv(dotenv_path=env_path)
+# Cek file .env di folder backend/ maupun root project (.env atau .env.local)
+backend_env = Path(__file__).resolve().parent / ".env"
+root_env = Path(__file__).resolve().parent.parent / ".env"
+root_env_local = Path(__file__).resolve().parent.parent / ".env.local"
+
+if backend_env.exists():
+    load_dotenv(dotenv_path=backend_env)
+if root_env.exists():
+    load_dotenv(dotenv_path=root_env)
+if root_env_local.exists():
+    load_dotenv(dotenv_path=root_env_local)
+load_dotenv()
 
 GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
 
