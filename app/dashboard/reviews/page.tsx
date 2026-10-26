@@ -14,17 +14,8 @@ import {
   Calendar,
   Building2,
   AlertCircle,
+  FileSpreadsheet,
 } from 'lucide-react';
-
-const DEFAULT_SAMPLE_REVIEWS: any[] = [
-  { id: '1', sentiment: 'positive', date: '2026-10-20', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Pelayanan sangat ramah dan proses check-in sangat cepat.' },
-  { id: '2', sentiment: 'positive', date: '2026-10-21', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Kamar bersih, AC dingin, sarapan enak sekali.' },
-  { id: '3', sentiment: 'positive', date: '2026-10-22', branch: 'Cabang Surabaya', rating: 4, text: 'Tempat nyaman, parkiran luas dan aman.' },
-  { id: '4', sentiment: 'neutral', date: '2026-10-23', branch: 'Cabang Surabaya', rating: 3, text: 'Pelayanan standar, antrean agak ramai saat akhir pekan.' },
-  { id: '5', sentiment: 'negative', date: '2026-10-24', branch: 'Cabang Bandung', rating: 2, text: 'Menunggu pelayanan terlalu lama dan ruang tunggu agak panas.' },
-  { id: '6', sentiment: 'negative', date: '2026-10-25', branch: 'Cabang Bandung', rating: 1, text: 'Kecewa dengan respon staf kasir yang kurang ramah.' },
-  { id: '7', sentiment: 'positive', date: '2026-10-25', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Sangat puas dengan fasilitas dan profesionalisme tim.' },
-];
 
 export default function ReviewsPage() {
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -38,48 +29,52 @@ export default function ReviewsPage() {
   const fetchReviews = async () => {
     try {
       setLoading(true);
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      if (!session?.user) return;
-
       let list: any[] = [];
+
       try {
-        let query = supabase
-          .from('reviews')
-          .select('*')
-          .eq('user_id', session.user.id)
-          .order('date', { ascending: false });
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-        if (filter !== 'all') {
-          query = query.eq('sentiment', filter);
-        }
+        if (session?.user) {
+          let query = supabase
+            .from('reviews')
+            .select('*')
+            .eq('user_id', session.user.id)
+            .order('date', { ascending: false });
 
-        const { data, error: fetchError } = await query;
-        if (!fetchError && data && data.length > 0) {
-          list = data;
+          if (filter !== 'all') {
+            query = query.eq('sentiment', filter);
+          }
+
+          const { data, error: fetchError } = await query;
+          if (!fetchError && data && data.length > 0) {
+            list = data;
+          }
         }
       } catch (e) {
         console.warn('Supabase reviews bypassed:', e);
       }
 
+      // Jika belum ada di Supabase, cek ulasan lokal yang diunggah
       if (list.length === 0 && typeof window !== 'undefined') {
         const localStored = localStorage.getItem('aksiva_local_reviews');
         if (localStored) {
           try {
-            list = JSON.parse(localStored);
+            const parsed = JSON.parse(localStored);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              list = parsed;
+              if (filter !== 'all') {
+                list = list.filter((r: any) => r.sentiment === filter);
+              }
+            }
           } catch {}
-        } else {
-          list = DEFAULT_SAMPLE_REVIEWS;
-        }
-        if (filter !== 'all') {
-          list = list.filter((r: any) => r.sentiment === filter);
         }
       }
+
       setReviews(list);
     } catch (err) {
-      setError('Error fetching reviews');
+      setError('Error saat memuat ulasan');
     } finally {
       setLoading(false);
     }
@@ -99,22 +94,26 @@ export default function ReviewsPage() {
 
     setDeleting(true);
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
+      // Hapus dari Supabase jika ada sesi
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-      if (!session?.user) return;
+        if (session?.user) {
+          await supabase
+            .from('reviews')
+            .delete()
+            .eq('user_id', session.user.id);
+        }
+      } catch {}
 
-      const { error: delErr } = await supabase
-        .from('reviews')
-        .delete()
-        .eq('user_id', session.user.id);
-
-      if (delErr) {
-        alert(`Gagal menghapus review: ${delErr.message}`);
-      } else {
-        setReviews([]);
+      // Hapus juga dari storage lokal
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('aksiva_local_reviews');
       }
+
+      setReviews([]);
     } catch (err: any) {
       alert(err?.message || 'Error saat menghapus reviews');
     } finally {
@@ -123,20 +122,23 @@ export default function ReviewsPage() {
   };
 
   // Hapus 1 baris review spesifik
-  const handleDeleteSingle = async (id: string) => {
+  const handleDeleteSingle = async (id: string, index?: number) => {
     if (!window.confirm('Hapus ulasan ini?')) return;
     setDeletingId(id);
     try {
-      const { error: delErr } = await supabase
-        .from('reviews')
-        .delete()
-        .eq('id', id);
-
-      if (delErr) {
-        alert(`Gagal menghapus ulasan: ${delErr.message}`);
-      } else {
-        setReviews((prev) => prev.filter((r) => r.id !== id));
+      if (id && !id.startsWith('local_')) {
+        try {
+          await supabase.from('reviews').delete().eq('id', id);
+        } catch {}
       }
+
+      setReviews((prev) => {
+        const updated = prev.filter((r, i) => (r.id ? r.id !== id : i !== index));
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('aksiva_local_reviews', JSON.stringify(updated));
+        }
+        return updated;
+      });
     } catch (err: any) {
       alert(err?.message || 'Error saat menghapus ulasan');
     } finally {
@@ -162,22 +164,23 @@ export default function ReviewsPage() {
     );
   }
 
+  // JIKA DATASET BELUM DIUNGGAH
   if (reviews.length === 0 && filter === 'all') {
     return (
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-12 text-center shadow-sm max-w-xl mx-auto my-12">
-        <div className="w-14 h-14 bg-blue-950/60 text-blue-400 border border-blue-800/60 rounded-2xl flex items-center justify-center mx-auto mb-4">
-          <MessageSquareText className="w-7 h-7 stroke-1" />
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-12 text-center shadow-sm max-w-xl mx-auto my-12 transition-colors">
+        <div className="w-16 h-16 bg-blue-950/60 text-blue-400 border border-blue-800/60 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-inner">
+          <FileSpreadsheet className="w-8 h-8 stroke-1" />
         </div>
-        <h3 className="text-base font-bold text-white mb-1">Belum Ada Ulasan Tersimpan</h3>
-        <p className="text-xs text-slate-400 mb-5 leading-relaxed">
-          Unggah file dataset ulasan (CSV) Anda untuk mulai mengamati dan menganalisis respon pelanggan.
+        <h3 className="text-lg font-extrabold text-white mb-2">Belum Ada Ulasan Tersimpan</h3>
+        <p className="text-xs text-slate-400 mb-6 leading-relaxed max-w-md mx-auto">
+          Database ulasan Anda saat ini masih kosong. Silakan unggah file dataset CSV di menu Upload untuk mulai menjelajahi dan memfilter ulasan pelanggan.
         </p>
         <Link
           href="/dashboard/upload"
-          className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-2.5 rounded-xl hover:bg-blue-500 font-semibold text-xs transition shadow-xs"
+          className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-xl hover:bg-blue-500 font-bold text-xs transition shadow-md shadow-blue-600/25 cursor-pointer"
         >
           <UploadCloud className="w-4 h-4" />
-          <span>Upload CSV Sekarang</span>
+          <span>Unggah Dataset CSV Sekarang</span>
         </Link>
       </div>
     );
@@ -244,90 +247,85 @@ export default function ReviewsPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-slate-900 rounded-2xl border border-slate-800 shadow-xs overflow-hidden">
+      <div className="bg-slate-900 rounded-2xl border border-slate-800 shadow-xs overflow-hidden transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="bg-slate-950 border-b border-slate-800 text-xs font-semibold text-slate-400">
               <tr>
-                <th className="px-6 py-3.5">Review Teks</th>
-                <th className="px-4 py-3.5">Rating</th>
-                <th className="px-4 py-3.5">Sentimen</th>
-                <th className="px-4 py-3.5">Cabang</th>
+                <th className="px-5 py-3.5">Teks Ulasan</th>
+                <th className="px-4 py-3.5 text-center">Rating</th>
+                <th className="px-4 py-3.5 text-center">Sentimen</th>
                 <th className="px-4 py-3.5">Tanggal</th>
-                <th className="px-6 py-3.5 text-right">Aksi</th>
+                <th className="px-4 py-3.5">Cabang</th>
+                <th className="px-4 py-3.5 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 text-xs">
-              {reviews.map((review) => (
-                <tr
-                  key={review.id}
-                  className="hover:bg-slate-800/40 transition-colors"
-                >
-                  <td className="px-6 py-3.5 max-w-md">
-                    <p className="text-slate-200 line-clamp-2 leading-relaxed">
-                      {review.text}
-                    </p>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    <div className="flex items-center gap-0.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < (Number(review.rating) || 5)
-                              ? 'text-amber-400 fill-amber-400'
-                              : 'text-slate-700'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap">
-                    {review.sentiment ? (
-                      <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                          review.sentiment === 'positive'
-                            ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/60'
-                            : review.sentiment === 'negative'
-                            ? 'bg-rose-950/60 text-rose-400 border border-rose-800/60'
-                            : 'bg-amber-950/60 text-amber-400 border border-amber-800/60'
-                        }`}
-                      >
-                        {review.sentiment.charAt(0).toUpperCase() + review.sentiment.slice(1)}
-                      </span>
-                    ) : (
-                      <span className="text-slate-500 text-xs">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-300 whitespace-nowrap">
-                    {review.branch ? (
-                      <span className="inline-flex items-center gap-1">
-                        <Building2 className="w-3 h-3 text-slate-500" />
-                        <span>{review.branch}</span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-500">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-slate-400 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3 h-3 text-slate-500" />
-                      <span>{new Date(review.date).toLocaleDateString('id-ID')}</span>
-                    </span>
-                  </td>
-                  <td className="px-6 py-3.5 text-right whitespace-nowrap">
-                    <button
-                      onClick={() => handleDeleteSingle(review.id)}
-                      disabled={deletingId === review.id}
-                      className="inline-flex items-center gap-1 text-slate-500 hover:text-rose-400 px-2 py-1 hover:bg-rose-950/50 rounded-lg transition text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                      title="Hapus ulasan ini"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{deletingId === review.id ? 'Menghapus...' : 'Hapus'}</span>
-                    </button>
+            <tbody className="divide-y divide-slate-800/80 text-xs">
+              {reviews.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-8 text-center text-slate-500">
+                    Tidak ada ulasan dengan filter sentimen "{filter}".
                   </td>
                 </tr>
-              ))}
+              ) : (
+                reviews.map((review, idx) => (
+                  <tr key={review.id || idx} className="hover:bg-slate-800/40 transition">
+                    <td className="px-5 py-4 max-w-md">
+                      <p className="text-slate-200 font-medium leading-relaxed">
+                        {review.text}
+                      </p>
+                    </td>
+                    <td className="px-4 py-4 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1 font-bold text-amber-400">
+                        <Star className="w-3.5 h-3.5 fill-current" />
+                        <span>{review.rating || 5}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-center whitespace-nowrap">
+                      {review.sentiment === 'positive' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-emerald-400 border border-emerald-800/60">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                          <span>Positif</span>
+                        </span>
+                      )}
+                      {review.sentiment === 'negative' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-950/60 text-rose-400 border border-rose-800/60">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+                          <span>Negatif</span>
+                        </span>
+                      )}
+                      {review.sentiment === 'neutral' && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-950/60 text-amber-400 border border-amber-800/60">
+                          <span className="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                          <span>Netral</span>
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-4 text-slate-400 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                        <span>{review.date ? String(review.date).split('T')[0] : '-'}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-slate-400 whitespace-nowrap">
+                      <div className="flex items-center gap-1.5">
+                        <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                        <span>{review.branch || 'Semua Cabang'}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-right whitespace-nowrap">
+                      <button
+                        onClick={() => handleDeleteSingle(review.id, idx)}
+                        disabled={deletingId === review.id}
+                        title="Hapus ulasan ini"
+                        className="text-slate-400 hover:text-rose-400 p-1 rounded-lg hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

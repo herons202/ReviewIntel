@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { ArrowRight, LogIn, LayoutDashboard } from 'lucide-react';
+import { ThemeToggle } from '@/components/theme/ThemeToggle';
 
 export function Header() {
   return (
-    <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 shadow-md">
+    <header className="sticky top-0 z-50 bg-slate-950/95 backdrop-blur-md border-b border-slate-800 shadow-md transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex justify-between items-center">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2.5 group">
@@ -36,12 +37,14 @@ export function Header() {
           </Link>
           <Link href="/dashboard" className="text-xs font-semibold text-blue-400 hover:text-blue-300 transition flex items-center gap-1">
             <LayoutDashboard className="w-3.5 h-3.5" />
-            <span>Live Demo</span>
+            <span>Dashboard</span>
           </Link>
         </nav>
 
-        {/* Auth Links */}
+        {/* Auth Links & Theme Switcher */}
         <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+
           <Link
             href="/auth/login"
             className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white px-3.5 py-2 rounded-xl hover:bg-slate-900 transition font-semibold text-xs"

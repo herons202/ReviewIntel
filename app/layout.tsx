@@ -16,8 +16,26 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`h-full antialiased ${jakarta.variable}`}>
-      <body className="min-h-full flex flex-col bg-slate-950 font-sans text-slate-100 selection:bg-blue-600 selection:text-white">
+    <html lang="id" className={`h-full antialiased ${jakarta.variable}`} suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              try {
+                var theme = localStorage.getItem('aksiva_theme');
+                if (theme === 'light') {
+                  document.documentElement.classList.add('light');
+                  document.documentElement.classList.remove('dark');
+                } else {
+                  document.documentElement.classList.add('dark');
+                  document.documentElement.classList.remove('light');
+                }
+              } catch (e) {}
+            `,
+          }}
+        />
+      </head>
+      <body className="min-h-full flex flex-col bg-slate-950 font-sans text-slate-100 selection:bg-blue-600 selection:text-white transition-colors duration-200">
         {children}
       </body>
     </html>

@@ -20,8 +20,10 @@ export default function DashboardLayout({
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const demoUser = typeof window !== 'undefined' ? localStorage.getItem('aksiva_demo_user') : null;
-        if (demoUser) {
+        const storedUser = typeof window !== 'undefined'
+          ? (localStorage.getItem('aksiva_auth_user') || localStorage.getItem('aksiva_demo_user'))
+          : null;
+        if (storedUser) {
           setIsAuthenticated(true);
           setIsLoading(false);
           return;
@@ -38,8 +40,10 @@ export default function DashboardLayout({
         }
       } catch (err) {
         console.error('Auth verification error:', err);
-        const demoUser = typeof window !== 'undefined' ? localStorage.getItem('aksiva_demo_user') : null;
-        if (demoUser) {
+        const storedUser = typeof window !== 'undefined'
+          ? (localStorage.getItem('aksiva_auth_user') || localStorage.getItem('aksiva_demo_user'))
+          : null;
+        if (storedUser) {
           setIsAuthenticated(true);
         } else {
           router.push('/auth/login');

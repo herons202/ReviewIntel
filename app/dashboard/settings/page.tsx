@@ -16,9 +16,12 @@ import {
   RefreshCw,
   AlertTriangle,
   Info,
+  Sun,
+  Moon,
 } from 'lucide-react';
 
 export default function SettingsPage() {
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [brandName, setBrandName] = useState('PT Antam Tbk - Logam Mulia');
   const [industry, setIndustry] = useState('Retail Logam Mulia & Perhiasan');
   const [alertThreshold, setAlertThreshold] = useState(10);
@@ -30,6 +33,11 @@ export default function SettingsPage() {
 
   useEffect(() => {
     try {
+      const savedTheme = localStorage.getItem('aksiva_theme') as 'dark' | 'light' | null;
+      if (savedTheme) {
+        setTheme(savedTheme);
+      }
+
       const savedConfig = localStorage.getItem('aksiva_system_settings');
       if (savedConfig) {
         const parsed = JSON.parse(savedConfig);
@@ -44,6 +52,18 @@ export default function SettingsPage() {
       console.warn('Could not read settings from localStorage', e);
     }
   }, []);
+
+  const handleThemeChange = (newTheme: 'dark' | 'light') => {
+    setTheme(newTheme);
+    localStorage.setItem('aksiva_theme', newTheme);
+    if (newTheme === 'light') {
+      document.documentElement.classList.add('light');
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+    }
+  };
 
   const handleSave = () => {
     try {
@@ -123,6 +143,75 @@ export default function SettingsPage() {
 
       {/* Grid Settings Panels */}
       <div className="space-y-6">
+        {/* Panel 0: Tema & Tampilan Antarmuka */}
+        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm space-y-5">
+          <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">
+            <Sun className="w-5 h-5 text-amber-400" />
+            <div>
+              <h2 className="text-base font-bold text-white">Preferensi Tema & Tampilan</h2>
+              <p className="text-xs text-slate-400">
+                Pilih skema pencahayaan tampilan antarmuka: Mode Gelap (Dark Mode) atau Mode Cerah (Light Mode).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              type="button"
+              onClick={() => handleThemeChange('dark')}
+              className={`p-4 rounded-xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                theme === 'dark'
+                  ? 'bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/30'
+                  : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-amber-400 shrink-0">
+                <Moon className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Mode Gelap (Dark Mode)</span>
+                  {theme === 'dark' && (
+                    <span className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full font-bold">
+                      Aktif
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Nuansa cockpit malam yang elegan, kontras tinggi, dan nyaman untuk penggunaan jangka panjang.
+                </p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleThemeChange('light')}
+              className={`p-4 rounded-xl border text-left transition flex items-start gap-3 cursor-pointer ${
+                theme === 'light'
+                  ? 'bg-blue-950/40 border-blue-500 ring-2 ring-blue-500/30'
+                  : 'bg-slate-950 border-slate-800 hover:border-slate-700'
+              }`}
+            >
+              <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-blue-400 shrink-0">
+                <Sun className="w-5 h-5 text-amber-400" />
+              </div>
+              <div className="flex-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-white">Mode Cerah (Light Mode)</span>
+                  {theme === 'light' && (
+                    <span className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full font-bold">
+                      Aktif
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Tampilan bersih, cerah, dan tajam untuk lingkungan dengan pencahayaan terang atau presentasi.
+                </p>
+              </div>
+            </button>
+          </div>
+        </div>
+
         {/* Panel 1: Profil Brand & Industri */}
         <div className="bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm space-y-5">
           <div className="flex items-center gap-2.5 border-b border-slate-800 pb-3">

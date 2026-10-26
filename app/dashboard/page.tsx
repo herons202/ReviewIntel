@@ -38,17 +38,8 @@ import {
   CheckCircle2,
   Quote,
   Flame,
+  FileSpreadsheet,
 } from 'lucide-react';
-
-const DEFAULT_SAMPLE_REVIEWS = [
-  { sentiment: 'positive', date: '2026-10-20', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Pelayanan sangat ramah dan proses check-in sangat cepat.' },
-  { sentiment: 'positive', date: '2026-10-21', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Kamar bersih, AC dingin, sarapan enak sekali.' },
-  { sentiment: 'positive', date: '2026-10-22', branch: 'Cabang Surabaya', rating: 4, text: 'Tempat nyaman, parkiran luas dan aman.' },
-  { sentiment: 'neutral', date: '2026-10-23', branch: 'Cabang Surabaya', rating: 3, text: 'Pelayanan standar, antrean agak ramai saat akhir pekan.' },
-  { sentiment: 'negative', date: '2026-10-24', branch: 'Cabang Bandung', rating: 2, text: 'Menunggu pelayanan terlalu lama dan ruang tunggu agak panas.' },
-  { sentiment: 'negative', date: '2026-10-25', branch: 'Cabang Bandung', rating: 1, text: 'Kecewa dengan respon staf kasir yang kurang ramah.' },
-  { sentiment: 'positive', date: '2026-10-25', branch: 'Cabang Jakarta Pusat', rating: 5, text: 'Sangat puas dengan fasilitas dan profesionalisme tim.' },
-];
 
 const COLORS = {
   positive: '#10b981', // emerald-500
@@ -84,18 +75,20 @@ export default function DashboardPage() {
           console.warn('Supabase fetch bypassed, checking local store:', e);
         }
 
-        // Fallback to local storage or demo samples
+        // Cek dataset ulasan lokal yang diunggah pengguna
         if (reviews.length === 0 && typeof window !== 'undefined') {
           const localStored = localStorage.getItem('aksiva_local_reviews');
           if (localStored) {
             try {
-              reviews = JSON.parse(localStored);
+              const parsed = JSON.parse(localStored);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                reviews = parsed;
+              }
             } catch {}
-          } else {
-            reviews = DEFAULT_SAMPLE_REVIEWS;
           }
         }
 
+        // Jika BELUM ADA file dataset yang diunggah, jangan tampilkan data dummy
         if (!reviews || reviews.length === 0) {
           setStats({
             positive: 0,
@@ -108,6 +101,9 @@ export default function DashboardPage() {
             neutralPercentage: 0,
             reputationScore: 0,
           });
+          setRecentReviews([]);
+          setTrend([]);
+          setBranches([]);
           setLoadingAnalytics(false);
           return;
         }
@@ -178,8 +174,8 @@ export default function DashboardPage() {
           }
         });
         setBranches(Array.from(branchMap.values()));
-      } catch (error) {
-        console.error('Error loading analytics:', error);
+      } catch (err) {
+        console.error('Error loading dashboard analytics:', err);
       } finally {
         setLoadingAnalytics(false);
       }
@@ -190,13 +186,9 @@ export default function DashboardPage() {
 
   if (loadingAnalytics) {
     return (
-      <div className="flex items-center justify-center min-h-[65vh]">
-        <div className="text-center">
-          <div className="w-10 h-10 border-2 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-          <p className="text-slate-400 text-xs font-semibold tracking-wide uppercase">
-            Sinkronisasi Intelijen Cockpit...
-          </p>
-        </div>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+        <div className="w-10 h-10 border-3 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
+        <p className="text-xs font-semibold text-slate-400">Memuat Cockpit & Metrik Sentimen...</p>
       </div>
     );
   }
@@ -204,7 +196,7 @@ export default function DashboardPage() {
   const kpiCards = [
     {
       label: 'Volume Ulasan',
-      value: stats?.total.toLocaleString() || '0',
+      value: stats?.total ? stats.total.toLocaleString() : '0',
       badge: 'Live Data',
       icon: MessageSquare,
       progress: 100,
@@ -214,10 +206,10 @@ export default function DashboardPage() {
     },
     {
       label: 'Rata-Rata Rating',
-      value: `${stats?.avgRating || '5.0'} / 5.0`,
+      value: `${stats?.avgRating || '0.0'} / 5.0`,
       badge: 'Skor Pelanggan',
       icon: Star,
-      progress: (Number(stats?.avgRating || 5) / 5) * 100,
+      progress: (Number(stats?.avgRating || 0) / 5) * 100,
       color: 'from-amber-500/10 to-transparent',
       borderColor: 'border-amber-500/20',
       iconColor: 'text-amber-400 bg-amber-400/10',
@@ -255,7 +247,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       {/* Immersive HUD Cockpit Banner */}
-      <div className="relative overflow-hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+      <div className="relative overflow-hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl transition-colors">
         {/* Ambient subtle glow backdrops */}
         <div className="absolute -top-24 -right-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
         <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-indigo-600/15 rounded-full blur-3xl pointer-events-none"></div>
@@ -269,7 +261,7 @@ export default function DashboardPage() {
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-semibold">
                 <Zap className="w-3 h-3 text-amber-400" />
-                <span>Google Gemini 3.1</span>
+                <span>Google Gemini AI</span>
               </span>
             </div>
 
@@ -283,335 +275,394 @@ export default function DashboardPage() {
 
           {/* Health Index Gauge & Quick Actions */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 shrink-0">
-            {/* Reputation Score Card */}
-            <div className="flex items-center gap-3.5 px-4 py-3 bg-slate-800/90 border border-slate-700/80 rounded-2xl shadow-inner backdrop-blur-md">
-              <div className="text-center">
-                <div className="text-2xl font-black text-white tracking-tight">
-                  {stats?.reputationScore || 85}
-                  <span className="text-xs text-blue-400 font-medium">/100</span>
+            {stats && stats.total > 0 && (
+              <div className="flex items-center gap-3.5 px-4 py-3 bg-slate-800/90 border border-slate-700/80 rounded-2xl shadow-inner backdrop-blur-md">
+                <div className="text-center">
+                  <div className="text-2xl font-black text-white tracking-tight">
+                    {stats?.reputationScore || 0}
+                    <span className="text-xs text-blue-400 font-medium">/100</span>
+                  </div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Reputation Index
+                  </div>
                 </div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Reputation Index
+                <div className="h-8 w-px bg-slate-700"></div>
+                <div className="text-right">
+                  <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-extrabold text-xs">
+                    {stats?.reputationScore >= 80 ? 'Grade A+' : stats?.reputationScore >= 60 ? 'Grade B' : 'Perlu Atensi'}
+                  </span>
+                  <p className="text-[10px] text-slate-400 mt-0.5">Kondisi Stabil</p>
                 </div>
               </div>
-              <div className="h-8 w-px bg-slate-700"></div>
-              <div className="text-right">
-                <span className="inline-block px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-extrabold text-xs">
-                  {stats?.reputationScore >= 80 ? 'Grade A+' : stats?.reputationScore >= 60 ? 'Grade B' : 'Perlu Atensi'}
-                </span>
-                <p className="text-[10px] text-slate-400 mt-0.5">Kondisi Stabil</p>
-              </div>
-            </div>
+            )}
 
             {/* Quick Actions */}
             <div className="flex items-center gap-2">
               <Link
-                href="/dashboard/analysis"
+                href="/dashboard/upload"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition shadow-sm shadow-blue-500/25 cursor-pointer"
               >
-                <BarChart3 className="w-3.5 h-3.5" />
-                <span>Analisis Aspek</span>
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Upload CSV</span>
               </Link>
               <Link
-                href="/dashboard/insights"
+                href="/dashboard/reviews"
                 className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                <span>Insight Narasi</span>
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Review Explorer</span>
               </Link>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Bento Grid: KPI Cards Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpiCards.map((kpi, idx) => {
-          const Icon = kpi.icon;
-          return (
-            <div
-              key={idx}
-              className={`relative overflow-hidden bg-slate-900 rounded-2xl border border-slate-800 p-5 shadow-sm hover:border-slate-700 transition-all duration-200 group`}
+      {/* JIKA DATASET BELUM DI-UPLOAD: TAMPILKAN EMPTY STATE */}
+      {(!stats || stats.total === 0) ? (
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-14 text-center shadow-xl space-y-6 transition-colors">
+          <div className="w-18 h-18 mx-auto rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shadow-inner">
+            <FileSpreadsheet className="w-9 h-9" />
+          </div>
+
+          <div className="max-w-md mx-auto space-y-2">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">
+              Belum Ada Dataset Ulasan yang Diunggah
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+              Dashboard analitik, grafik sentimen, dan skor reputasi akan otomatis ditampilkan setelah Anda mengunggah file dataset ulasan (CSV) bisnis Anda.
+            </p>
+          </div>
+
+          <div>
+            <Link
+              href="/dashboard/upload"
+              className="inline-flex items-center gap-2.5 px-6 py-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs sm:text-sm font-bold transition shadow-lg shadow-blue-600/25 cursor-pointer"
             >
-              <div className="flex items-center justify-between mb-3">
-                <div className={`w-9 h-9 rounded-xl ${kpi.iconColor} flex items-center justify-center shrink-0`}>
-                  <Icon className="w-4 h-4 stroke-[2]" />
+              <UploadCloud className="w-4 h-4" />
+              <span>Unggah File CSV Sekarang</span>
+            </Link>
+          </div>
+
+          {/* Panduan 3 Langkah Singkat */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto pt-6 text-left border-t border-slate-800/80">
+            <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+              <span className="text-[10px] font-extrabold text-blue-400 uppercase tracking-wider block mb-1">Langkah 1</span>
+              <p className="text-xs font-bold text-white">Unggah File CSV</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Pilih file ulasan dari Google Maps, CRM, atau spreadsheet Excel.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+              <span className="text-[10px] font-extrabold text-indigo-400 uppercase tracking-wider block mb-1">Langkah 2</span>
+              <p className="text-xs font-bold text-white">Auto-Tag Sentimen</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Sistem memetakan sentimen positif, netral, dan negatif secara instan.</p>
+            </div>
+            <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-800/80">
+              <span className="text-[10px] font-extrabold text-emerald-400 uppercase tracking-wider block mb-1">Langkah 3</span>
+              <p className="text-xs font-bold text-white">Hasil Analisis Muncul</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Grafik metrik, skor reputasi, dan wawasan langsung aktif di sini.</p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* 1. Core KPIs Header Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {kpiCards.map((kpi, index) => {
+              const Icon = kpi.icon;
+              return (
+                <div
+                  key={index}
+                  className={`relative overflow-hidden bg-slate-900 border ${kpi.borderColor} rounded-2xl p-5 shadow-sm transition hover:scale-[1.01]`}
+                >
+                  <div className={`absolute inset-0 bg-linear-to-b ${kpi.color} pointer-events-none`}></div>
+
+                  <div className="relative z-10 flex items-start justify-between mb-3">
+                    <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">
+                      {kpi.label}
+                    </span>
+                    <div className={`p-2 rounded-xl ${kpi.iconColor}`}>
+                      <Icon className="w-4 h-4" />
+                    </div>
+                  </div>
+
+                  <div className="relative z-10 mb-3">
+                    <div className="text-2xl font-black text-white tracking-tight">
+                      {kpi.value}
+                    </div>
+                  </div>
+
+                  {/* Micro Progress Bar */}
+                  <div className="relative z-10 space-y-1.5">
+                    <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-blue-500 rounded-full transition-all duration-500"
+                        style={{ width: `${Math.min(100, Math.max(5, kpi.progress))}%` }}
+                      ></div>
+                    </div>
+                    <div className="text-[10px] text-slate-400 font-medium flex items-center justify-between">
+                      <span>Metrik Terkini</span>
+                      <span className="font-semibold text-slate-300">{kpi.badge}</span>
+                    </div>
+                  </div>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                  {kpi.badge}
+              );
+            })}
+          </div>
+
+          {/* 2. Visual Visual Analytics: Pie & Trend Area Chart */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Pie Chart Rasio Sentimen */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <PieChartIcon className="w-4 h-4 text-blue-400" />
+                    <h2 className="text-sm font-extrabold text-white tracking-tight">
+                      Proporsi Sentimen Pelanggan
+                    </h2>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                    {stats?.total} Ulasan
+                  </span>
+                </div>
+
+                <div className="h-56 relative flex items-center justify-center">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={sentimentData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                      >
+                        {sentimentData.map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0f172a',
+                          borderColor: '#334155',
+                          borderRadius: '0.75rem',
+                          fontSize: '11px',
+                          color: '#f8fafc',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  {/* Central Statistic */}
+                  <div className="absolute text-center pointer-events-none">
+                    <span className="text-2xl font-black text-white block">
+                      {stats?.positivePercentage || 0}%
+                    </span>
+                    <span className="text-[10px] font-bold uppercase text-emerald-400">
+                      Kepuasan
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Legend List */}
+              <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800/80 text-center">
+                <div className="p-2 rounded-xl bg-slate-950/50 border border-slate-800/60">
+                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Positif</span>
+                  <span className="text-xs font-black text-emerald-400">{stats?.positive || 0}</span>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-950/50 border border-slate-800/60">
+                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Netral</span>
+                  <span className="text-xs font-black text-amber-400">{stats?.neutral || 0}</span>
+                </div>
+                <div className="p-2 rounded-xl bg-slate-950/50 border border-slate-800/60">
+                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Negatif</span>
+                  <span className="text-xs font-black text-rose-400">{stats?.negative || 0}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Area Chart: Tren Waktu */}
+            <div className="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-emerald-400" />
+                    <div>
+                      <h2 className="text-sm font-extrabold text-white tracking-tight">
+                        Tren Sentimen Historis
+                      </h2>
+                      <p className="text-[11px] text-slate-400">Pergerakan ulasan harian</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 text-[11px]">
+                    <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Positif
+                    </span>
+                    <span className="flex items-center gap-1.5 text-rose-400 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-rose-500"></span> Negatif
+                    </span>
+                  </div>
+                </div>
+
+                <div className="h-64">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="posGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                        </linearGradient>
+                        <linearGradient id="negGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#f43f5e" stopOpacity={0.3} />
+                          <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
+                      <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} />
+                      <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: '#0f172a',
+                          borderColor: '#334155',
+                          borderRadius: '0.75rem',
+                          fontSize: '11px',
+                          color: '#f8fafc',
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="positive"
+                        name="Positif"
+                        stroke="#10b981"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#posGradient)"
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="negative"
+                        name="Negatif"
+                        stroke="#f43f5e"
+                        strokeWidth={2}
+                        fillOpacity={1}
+                        fill="url(#negGradient)"
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>Total observasi sampel ulasan</span>
+                <span className="font-semibold text-white">{trend.length} Titik Waktu</span>
+              </div>
+            </div>
+          </div>
+
+          {/* 3. Breakdown Cabang & Ulasan Terkini */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Cabang Breakdown */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-indigo-400" />
+                  <h2 className="text-sm font-extrabold text-white tracking-tight">
+                    Komparasi Antar Cabang
+                  </h2>
+                </div>
+                <span className="text-[11px] text-slate-400">
+                  {branches.length} Cabang Terdeteksi
                 </span>
               </div>
 
+              {branches.length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-500 bg-slate-950/40 rounded-xl border border-slate-800">
+                  Tidak ada kolom cabang khusus dalam dataset ini.
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {branches.map((b, idx) => {
+                    const posRate = b.total > 0 ? Math.round((b.positive / b.total) * 100) : 0;
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3.5 bg-slate-950/60 border border-slate-800/80 rounded-xl space-y-2"
+                      >
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-white truncate max-w-[200px]">
+                            {b.branch}
+                          </span>
+                          <span className="font-bold text-emerald-400 text-[11px]">
+                            {posRate}% Puas ({b.total} Ulasan)
+                          </span>
+                        </div>
+                        <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden flex">
+                          <div style={{ width: `${(b.positive / b.total) * 100}%` }} className="bg-emerald-500"></div>
+                          <div style={{ width: `${(b.neutral / b.total) * 100}%` }} className="bg-amber-500"></div>
+                          <div style={{ width: `${(b.negative / b.total) * 100}%` }} className="bg-rose-500"></div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Sampel Ulasan Terbaru */}
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between">
               <div>
-                <p className="font-semibold text-slate-400 uppercase tracking-wider text-[10px]">
-                  {kpi.label}
-                </p>
-                <h3 className="text-2xl font-black tracking-tight text-white mt-0.5">
-                  {kpi.value}
-                </h3>
-              </div>
-
-              {/* Progress mini-bar */}
-              <div className="mt-4 w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-blue-500 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, Math.max(5, kpi.progress))}%` }}
-                ></div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Charts Bento Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Sentiment Distribution Doughnut (5 Columns) */}
-        <div className="lg:col-span-5 bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
-                  <PieChartIcon className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Distribusi Sentimen</h3>
-                  <p className="text-xs text-slate-400">Rasio kepuasan pelanggan</p>
-                </div>
-              </div>
-              <span className="text-xs font-bold px-2 py-0.5 bg-slate-800 text-slate-300 rounded-lg border border-slate-700">
-                {stats?.total} Data
-              </span>
-            </div>
-
-            {sentimentData.length > 0 ? (
-              <div className="relative">
-                <ResponsiveContainer width="100%" height={230}>
-                  <PieChart>
-                    <Pie
-                      data={sentimentData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={65}
-                      outerRadius={95}
-                      paddingAngle={4}
-                      dataKey="value"
-                    >
-                      {sentimentData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
-                      ))}
-                    </Pie>
-                    <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
-                  </PieChart>
-                </ResponsiveContainer>
-
-                {/* Center metric */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-black text-white">
-                    {stats?.positivePercentage}%
-                  </span>
-                  <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-                    Positif
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="h-56 flex items-center justify-center text-xs text-slate-400">
-                Belum ada data ulasan
-              </div>
-            )}
-          </div>
-
-          {/* Metric breakdown badges */}
-          <div className="grid grid-cols-3 gap-2 pt-4 border-t border-slate-800 text-center">
-            <div className="p-2 rounded-xl bg-emerald-950/40 border border-emerald-800/40">
-              <div className="text-xs font-bold text-emerald-400">{stats?.positive}</div>
-              <div className="text-[10px] text-emerald-300 font-medium">Positif</div>
-            </div>
-            <div className="p-2 rounded-xl bg-amber-950/40 border border-amber-800/40">
-              <div className="text-xs font-bold text-amber-400">{stats?.neutral}</div>
-              <div className="text-[10px] text-amber-300 font-medium">Netral</div>
-            </div>
-            <div className="p-2 rounded-xl bg-rose-950/40 border border-rose-800/40">
-              <div className="text-xs font-bold text-rose-400">{stats?.negative}</div>
-              <div className="text-[10px] text-rose-300 font-medium">Negatif</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Dynamic Trend Area Chart (7 Columns) */}
-        <div className="lg:col-span-7 bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 flex items-center justify-center">
-                  <TrendingUp className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Dinamika Sentimen Kronologis</h3>
-                  <p className="text-xs text-slate-400">Tren kepuasan harian & mingguan</p>
-                </div>
-              </div>
-            </div>
-
-            {trend.length > 0 ? (
-              <ResponsiveContainer width="100%" height={260}>
-                <AreaChart data={trend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorPositive" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={COLORS.positive} stopOpacity={0.3} />
-                      <stop offset="95%" stopColor={COLORS.positive} stopOpacity={0} />
-                    </linearGradient>
-                    <linearGradient id="colorNegative" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={COLORS.negative} stopOpacity={0.3} />
-                      <stop offset="95%" stopColor={COLORS.negative} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#020617',
-                      borderRadius: '12px',
-                      border: '1px solid #334155',
-                      color: '#fff',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Legend />
-                  <Area
-                    type="monotone"
-                    dataKey="positive"
-                    name="Positif"
-                    stroke={COLORS.positive}
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#colorPositive)"
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="negative"
-                    name="Negatif"
-                    stroke={COLORS.negative}
-                    strokeWidth={2.5}
-                    fillOpacity={1}
-                    fill="url(#colorNegative)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-64 flex items-center justify-center text-xs text-slate-400">
-                Data tren riwayat belum tersedia
-              </div>
-            )}
-          </div>
-
-          <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-            <span className="flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5 text-blue-400" />
-              <span>Realtime Feedback Sampling</span>
-            </span>
-            <Link
-              href="/dashboard/reviews"
-              className="text-blue-400 hover:text-blue-300 font-semibold inline-flex items-center gap-1"
-            >
-              <span>Telusuri Semua Ulasan</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Row 3: Outlet Performance & Latest Voice of Customer Stream */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Multi-Branch Comparison (7 Columns) */}
-        {hasValidBranches && (
-          <div className="lg:col-span-7 bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm">
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
-                  <Building2 className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Performa Lintas Cabang</h3>
-                  <p className="text-xs text-slate-400">
-                    Komparasi kepuasan {branches.length} cabang lokasi operasional
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={branches}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                <XAxis dataKey="branch" tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} />
-                <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }} />
-                <Legend />
-                <Bar dataKey="positive" stackId="a" fill={COLORS.positive} name="Positif" />
-                <Bar dataKey="neutral" stackId="a" fill={COLORS.neutral} name="Netral" />
-                <Bar dataKey="negative" stackId="a" fill={COLORS.negative} name="Negatif" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
-
-        {/* Live Voice of Customer Stream (5 Columns if branches exist, or 12) */}
-        <div className={`${hasValidBranches ? 'lg:col-span-5' : 'lg:col-span-12'} bg-slate-900 rounded-2xl border border-slate-800 p-6 shadow-sm flex flex-col justify-between`}>
-          <div>
-            <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 flex items-center justify-center">
-                  <Quote className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-white">Voice of Customer Terkini</h3>
-                  <p className="text-xs text-slate-400">Cuplikan umpan balik langsung pelanggan</p>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {recentReviews.map((rev, idx) => (
-                <div
-                  key={idx}
-                  className="p-3.5 bg-slate-950/70 rounded-xl border border-slate-800/80 hover:border-slate-700 transition"
-                >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[10px] font-bold text-slate-400">
-                      {rev.branch || 'Cabang Utama'}
-                    </span>
-                    <span
-                      className={`text-[10px] font-extrabold px-1.5 py-0.2 rounded-md ${
-                        rev.sentiment === 'positive'
-                          ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/60'
-                          : rev.sentiment === 'negative'
-                          ? 'bg-rose-950/60 text-rose-400 border border-rose-800/60'
-                          : 'bg-amber-950/60 text-amber-400 border border-amber-800/60'
-                      }`}
-                    >
-                      {rev.sentiment === 'positive' ? 'Pujian' : rev.sentiment === 'negative' ? 'Komplain' : 'Netral'}
-                    </span>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Quote className="w-4 h-4 text-blue-400" />
+                    <h2 className="text-sm font-extrabold text-white tracking-tight">
+                      Ulasan Masuk Terbaru
+                    </h2>
                   </div>
-                  <p className="text-xs text-slate-300 line-clamp-2 leading-relaxed">
-                    "{rev.text}"
-                  </p>
+                  <Link
+                    href="/dashboard/reviews"
+                    className="text-xs font-bold text-blue-400 hover:text-blue-300 transition flex items-center gap-1"
+                  >
+                    <span>Lihat Semua</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
                 </div>
-              ))}
+
+                <div className="space-y-3">
+                  {recentReviews.map((r, idx) => (
+                    <div
+                      key={idx}
+                      className="p-3 bg-slate-950/50 border border-slate-800/70 rounded-xl text-xs space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-amber-400 font-bold">★ {r.rating || 5}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                            r.sentiment === 'positive'
+                              ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/60'
+                              : r.sentiment === 'negative'
+                              ? 'bg-rose-950/60 text-rose-400 border border-rose-800/60'
+                              : 'bg-amber-950/60 text-amber-400 border border-amber-800/60'
+                          }`}
+                        >
+                          {r.sentiment === 'positive' ? 'Positif' : r.sentiment === 'negative' ? 'Negatif' : 'Netral'}
+                        </span>
+                      </div>
+                      <p className="text-slate-300 line-clamp-2 leading-relaxed">
+                        "{r.text}"
+                      </p>
+                      {r.branch && (
+                        <div className="text-[10px] text-slate-500 font-medium pt-1">
+                          Cabang: {r.branch}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </div>
-
-          <div className="pt-3 border-t border-slate-800 mt-4">
-            <Link
-              href="/dashboard/reviews"
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700/60"
-            >
-              <span>Buka Seluruh Review Explorer</span>
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </div>
   );
 }

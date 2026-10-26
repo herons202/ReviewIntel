@@ -18,7 +18,9 @@ import {
   Filter,
   Check,
   RotateCcw,
+  UploadCloud,
 } from 'lucide-react';
+import { createClient } from '@/lib/supabase';
 
 interface RecommendationItem {
   id: string;
@@ -91,19 +93,61 @@ const DEFAULT_RECOMMENDATIONS: RecommendationItem[] = [
 ];
 
 export default function RecommendationsPage() {
-  const [recommendations, setRecommendations] = useState<RecommendationItem[]>(DEFAULT_RECOMMENDATIONS);
+  const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [hasReviews, setHasReviews] = useState<boolean | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
   const [departmentFilter, setDepartmentFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const supabase = createClient();
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('aksiva_recommendations_v1');
-      if (saved) {
-        setRecommendations(JSON.parse(saved));
+    const checkData = async () => {
+      setLoading(true);
+      try {
+        let count = 0;
+        if (typeof window !== 'undefined') {
+          const local = localStorage.getItem('aksiva_local_reviews');
+          if (local) {
+            try {
+              const parsed = JSON.parse(local);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                count = parsed.length;
+              }
+            } catch {}
+          }
+        }
+
+        if (count === 0) {
+          try {
+            const { count: dbCount } = await supabase
+              .from('reviews')
+              .select('*', { count: 'exact', head: true });
+            if (dbCount && dbCount > 0) {
+              count = dbCount;
+            }
+          } catch {}
+        }
+
+        if (count > 0) {
+          setHasReviews(true);
+          const saved = localStorage.getItem('aksiva_recommendations_v1');
+          if (saved) {
+            setRecommendations(JSON.parse(saved));
+          } else {
+            setRecommendations(DEFAULT_RECOMMENDATIONS);
+          }
+        } else {
+          setHasReviews(false);
+          setRecommendations([]);
+        }
+      } catch (e) {
+        setHasReviews(false);
+      } finally {
+        setLoading(false);
       }
-    } catch (e) {
-      console.warn('Could not load stored recommendations', e);
-    }
+    };
+
+    checkData();
   }, []);
 
   const updateStatus = (id: string, newStatus: 'pending' | 'in_progress' | 'completed') => {
@@ -147,6 +191,36 @@ export default function RecommendationsPage() {
         return 'bg-blue-950/60 text-blue-400 border-blue-800/60';
     }
   };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh]">
+        <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p className="text-slate-400 text-sm font-medium">Memuat rekomendasi tindakan...</p>
+      </div>
+    );
+  }
+
+  if (!hasReviews) {
+    return (
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 sm:p-14 text-center shadow-sm max-w-xl mx-auto my-12 transition-colors">
+        <div className="w-16 h-16 bg-blue-950/60 text-blue-400 border border-blue-800/60 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-inner">
+          <Target className="w-8 h-8" />
+        </div>
+        <h3 className="text-lg font-extrabold text-white mb-2">Belum Ada Rekomendasi Tindakan</h3>
+        <p className="text-xs text-slate-400 mb-6 leading-relaxed max-w-md mx-auto">
+          Matriks inisiatif taktis dan mitigasi risiko akan digenerate secara otomatis setelah Anda mengunggah file dataset ulasan (CSV).
+        </p>
+        <Link
+          href="/dashboard/upload"
+          className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-xl hover:bg-blue-500 font-bold text-xs transition shadow-md shadow-blue-600/25 cursor-pointer"
+        >
+          <UploadCloud className="w-4 h-4" />
+          <span>Unggah Dataset CSV Sekarang</span>
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-16 print:p-0 print:space-y-4">
