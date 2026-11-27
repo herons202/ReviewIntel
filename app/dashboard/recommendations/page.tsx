@@ -1,491 +1,715 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
-  CheckCircle2,
-  Clock,
-  AlertTriangle,
-  Lightbulb,
-  ArrowRight,
-  TrendingUp,
-  ShieldAlert,
-  Zap,
-  Target,
-  Users,
   Printer,
   Sparkles,
-  Filter,
-  Check,
-  RotateCcw,
   UploadCloud,
+  Building2,
+  Calendar,
+  Target,
+  AlertTriangle,
 } from 'lucide-react';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip,
+} from 'recharts';
 import { createClient } from '@/lib/supabase';
 
-interface RecommendationItem {
-  id: string;
-  title: string;
-  category: 'quick_win' | 'strategic' | 'operational';
-  department: 'Operasional' | 'Customer Experience' | 'Produk & QC' | 'Legal & PR';
-  priority: 'Kritis' | 'Tinggi' | 'Sedang';
-  description: string;
-  rootCause: string;
-  impactKpi: string;
-  status: 'pending' | 'in_progress' | 'completed';
+interface RecommendationReportData {
+  detected_industry: string;
+  scope_title: string;
+  total_sample: number;
+  date_range: string;
+  sentiment: {
+    positive_percentage: number;
+    neutral_percentage: number;
+    negative_percentage: number;
+  };
+  macro_narratives: string[];
+  conclusions: string[];
+  implications: string[];
 }
 
-const DEFAULT_RECOMMENDATIONS: RecommendationItem[] = [
-  {
-    id: 'rec-1',
-    title: 'Pelatihan Sertifikasi Edukasi Anti-Penipuan & Kampanye CertiEye QR',
-    category: 'quick_win',
-    department: 'Legal & PR',
-    priority: 'Kritis',
-    description: 'Luncurkan serial konten edukasi video pendek di TikTok & Instagram mengenai cara verifikasi keaslian CertiCard via aplikasi CertiEye untuk meredam kekhawatiran maraknya penipuan broker liar.',
-    rootCause: 'Banyak ulasan negatif warganet yang cemas terhadap produk tiruan dan penipuan di marketplace tidak resmi.',
-    impactKpi: 'Menurunkan keluhan keaslian hingga 65% dalam 30 hari.',
-    status: 'in_progress',
-  },
-  {
-    id: 'rec-2',
-    title: 'Digitalisasi Sistem Antrean Butik Fisik & Notifikasi Real-time Buyback',
-    category: 'quick_win',
-    department: 'Operasional',
-    priority: 'Tinggi',
-    description: 'Implementasikan tiket antrean digital berbasis WhatsApp/Web agar pelanggan tidak perlu menunggu fisik di lokasi saat proses buyback dan penukaran kuota emas.',
-    rootCause: 'Keluhan antrean panjang saat jam istirahat dan ketidakpastian estimasi waktu pelayanan di loket.',
-    impactKpi: 'Meningkatkan CSAT kepuasan antrean dari 3.1 ke 4.6 bintang.',
-    status: 'pending',
-  },
-  {
-    id: 'rec-3',
-    title: 'Optimalisasi Pasokan Restock Gramatur Kecil (0.5 gr & 1 gr) di Butik Online',
-    category: 'strategic',
-    department: 'Produk & QC',
-    priority: 'Kritis',
-    description: 'Tingkatkan alokasi kapasitas cetak harian untuk gramatur ritel mikro (0.5 - 1 gram) yang memiliki frekuensi sold-out harian tertinggi oleh segmen pembeli muda.',
-    rootCause: 'Tingginya ulasan netral-kecewa di kanal YouTube & X karena produk selalu habis dalam hitungan menit saat restock.',
-    impactKpi: 'Meningkatkan konversi penjualan e-commerce sebesar 28%.',
-    status: 'pending',
-  },
-  {
-    id: 'rec-4',
-    title: 'SOP Penjelasan Kebijakan Pelindung Mika / Segel Plastik CertiCard',
-    category: 'operational',
-    department: 'Customer Experience',
-    priority: 'Sedang',
-    description: 'Sediakan kartu panduan saku dan FAQ banner di butik yang menjelaskan bahwa goresan minor pada lapisan plastik luar sama sekali tidak mengurangi kemurnian maupun harga buyback resmi.',
-    rootCause: 'Kesalahpahaman pembeli pemula yang mengira kemasan tergores akan terkena potongan harga saat dijual kembali.',
-    impactKpi: 'Menghilangkan 90% tiket komplain terkait plastik pelindung.',
-    status: 'completed',
-  },
-  {
-    id: 'rec-5',
-    title: 'Penerbitan Surat Edaran Klarifikasi Transparansi Kasus Hukum Peradilan',
-    category: 'strategic',
-    department: 'Legal & PR',
-    priority: 'Tinggi',
-    description: 'Keluarkan rilis resmi berkala yang menegaskan bahwa vonis perkara hukum oknum mantan karyawan merupakan wujud komitmen zero-tolerance terhadap manipulasi dokumen demi melindungi hak publik.',
-    rootCause: 'Residu sentimen negatif di media portal berita yang masih mengaitkan kasus lama dengan tata kelola emas ritel.',
-    impactKpi: 'Menjaga sentimen negatif publik tetap di bawah batas aman <5%.',
-    status: 'in_progress',
-  },
-];
+// Warna Pie Chart persis sesuai foto referensi eksekutif
+const PIE_COLORS = {
+  positive: '#729998', // Sage teal
+  negative: '#e06c64', // Coral red
+  neutral: '#eab938',  // Mustard gold
+};
+
+function formatIndonesianNumber(val: number): string {
+  return Number(val || 0).toLocaleString('id-ID', {
+    minimumFractionDigits: Number.isInteger(Number(val)) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatDateRange(reviews: any[]): string {
+  const validDates = reviews
+    .map((r) => new Date(r.date))
+    .filter((d) => !isNaN(d.getTime()))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  if (validDates.length === 0) return 'Periode Data Terkini';
+
+  const opts: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  };
+
+  const first = validDates[0].toLocaleDateString('id-ID', opts);
+  const last = validDates[validDates.length - 1].toLocaleDateString('id-ID', opts);
+  return first === last ? first : `${first} – ${last}`;
+}
+
+function detectIndustryFromReviews(reviews: any[]): string {
+  const sampleText = reviews
+    .slice(0, 80)
+    .map((r) => `${r.text || ''} ${r.branch || ''}`.toLowerCase())
+    .join(' ');
+
+  if (/(antam|emas|logam mulia|buyback|certicard|butik emas|gram)/.test(sampleText)) {
+    return 'Logam Mulia & Retail Investasi';
+  }
+  if (/(hotel|kamar|check-in|checkin|sarapan|breakfast|resepsionis|kolam renang|menginap|ac kamar)/.test(sampleText)) {
+    return 'Perhotelan & Hospitality';
+  }
+  if (/(bengkel|servis|service|mekanik|montir|oli|sparepart|motor|mobil|dealer|astra)/.test(sampleText)) {
+    return 'Bengkel & Layanan Otomotif';
+  }
+  if (/(makanan|minuman|menu|kopi|restoran|cafe|kafe|rasa|porsi|pelayan|kasir)/.test(sampleText)) {
+    return 'Kuliner, Restoran & Kafe';
+  }
+  if (/(bpjs|pasien|dokter|klinik|rumah sakit|puskesmas|obat|faskes|antrean medis)/.test(sampleText)) {
+    return 'Layanan Kesehatan & Publik';
+  }
+  return 'Layanan & Operasional Bisnis';
+}
+
+function extractTopThemes(reviews: any[], sentimentType: 'positive' | 'negative' | 'neutral'): string[] {
+  const subset = reviews.filter((r) => r.sentiment === sentimentType);
+  const combined = subset.map((r) => String(r.text || '').toLowerCase()).join(' ');
+
+  const themeCatalog: { label: string; regex: RegExp }[] = [
+    { label: 'keramahan dan kesigapan staf', regex: /(ramah|sopan|staf|staff|karyawan|pelayan|cs|admin|resepsionis|mekanik|montir)/g },
+    { label: 'kebersihan dan kenyamanan fasilitas', regex: /(bersih|nyaman|rapi|kotor|bau|ac|ruang tunggu|fasilitas|kamar|toilet|parkir)/g },
+    { label: 'kecepatan layanan dan durasi antrean', regex: /(cepat|lama|lambat|lelet|antre|antri|tunggu|respon|check-in|proses)/g },
+    { label: 'kualitas produk dan hasil layanan', regex: /(bagus|enak|berkualitas|asli|palsu|rusak|mantap|sempurna|rapi|servis|menu|rasa)/g },
+    { label: 'kesesuaian harga dan transparansi biaya', regex: /(harga|mahal|murah|biaya|tarif|promo|diskon|worth|biaya)/g },
+    { label: 'edukasi, informasi, dan aksesibilitas', regex: /(informasi|info|edukasi|lokasi|jadwal|jam buka|stok|booking|aplikasi|pembayaran)/g },
+  ];
+
+  const scored = themeCatalog
+    .map((t) => ({
+      label: t.label,
+      hits: (combined.match(t.regex) || []).length,
+    }))
+    .filter((t) => t.hits > 0)
+    .sort((a, b) => b.hits - a.hits);
+
+  return scored.slice(0, 3).map((s) => s.label);
+}
+
+function buildDynamicFallbackReport(
+  reviews: any[],
+  branch: string,
+  allBranches: string[]
+): RecommendationReportData {
+  const total = reviews.length;
+  const posCount = reviews.filter((r) => r.sentiment === 'positive').length;
+  const negCount = reviews.filter((r) => r.sentiment === 'negative').length;
+  const neuCount = reviews.filter((r) => r.sentiment === 'neutral').length;
+
+  const posPct = total > 0 ? Number(((posCount / total) * 100).toFixed(2)) : 0;
+  const negPct = total > 0 ? Number(((negCount / total) * 100).toFixed(2)) : 0;
+  const neuPct = total > 0 ? Number(Math.max(0, 100 - posPct - negPct).toFixed(2)) : 0;
+
+  const industry = detectIndustryFromReviews(reviews);
+  const dateRange = formatDateRange(reviews);
+  const branchText =
+    branch !== 'all'
+      ? `unit/cabang ${branch}`
+      : allBranches.length > 1
+      ? `${allBranches.length} cabang (${allBranches.slice(0, 4).join(', ')}${allBranches.length > 4 ? ', dan lainnya' : ''})`
+      : 'seluruh kanal ulasan yang diunggah';
+
+  const posThemes = extractTopThemes(reviews, 'positive');
+  const negThemes = extractTopThemes(reviews, 'negative');
+  const neuThemes = extractTopThemes(reviews, 'neutral');
+
+  const negLabel = negPct < 5 ? 'pada kisaran <5%' : `sekitar ${formatIndonesianNumber(negPct)}%`;
+
+  const macro_narratives = [
+    `Berdasarkan pengambilan sampel ulasan pelanggan pada ${branchText}, terdapat indikasi bahwa sentimen negatif berada ${negLabel}, sentimen netral sekitar ${formatIndonesianNumber(neuPct)}%, dan sentimen positif sekitar ${formatIndonesianNumber(posPct)}%.`,
+    `Perhitungan tersebut didasarkan pada total ${total} ulasan pelanggan dalam rentang ${dateRange}, yang mencakup umpan balik terkait apresiasi, keluhan, dan saran pada sektor ${industry}.`,
+  ];
+
+  const conclusions: string[] = [
+    posCount > 0
+      ? `Secara umum, sentimen positif (${formatIndonesianNumber(posPct)}%) didorong oleh kepuasan pelanggan terhadap ${
+          posThemes.length > 0 ? posThemes.join(', ') : 'kualitas layanan dan pengalaman pelanggan secara keseluruhan'
+        }.`
+      : 'Belum ditemukan volume sentimen positif yang dominan pada filter dataset yang dipilih.',
+    negCount > 0
+      ? `Di sisi lain, sentimen negatif (${formatIndonesianNumber(negPct)}%) terutama dipicu oleh keluhan terkait ${
+          negThemes.length > 0 ? negThemes.join(', ') : 'ketidaksesuaian ekspektasi pelayanan dan respon operasional'
+        } yang perlu segera ditangani.`
+      : 'Sentimen negatif tercatat sangat minim (0%), menandakan tidak ada keluhan kritis yang menonjol pada sampel ini.',
+    neuCount > 0
+      ? `Ulasan yang cenderung netral (${formatIndonesianNumber(neuPct)}%) umumnya berisi ${
+          neuThemes.length > 0 ? `catatan informatif seputar ${neuThemes.join(', ')}` : 'pertanyaan umum, catatan operasional, serta masukan perbaikan bertahap'
+        }.`
+      : 'Sebagian besar pelanggan menyampaikan opini yang tegas (positif atau negatif) dengan porsi komentar netral yang rendah.',
+  ];
+
+  const implications: string[] = [];
+  if (posPct >= negPct * 2) {
+    implications.push(
+      `Dominasi sentimen positif (${formatIndonesianNumber(posPct)}%) dibandingkan sentimen negatif (${formatIndonesianNumber(negPct)}%) merepresentasikan tingkat kepercayaan dan kepuasan publik yang baik terhadap kredibilitas layanan.`
+    );
+  } else if (negPct >= 25) {
+    implications.push(
+      `Proporsi sentimen negatif sebesar ${formatIndonesianNumber(negPct)}% merupakan sinyal peringatan dini yang dapat menggerus reputasi brand dan memicu perpindahan pelanggan (churn) ke kompetitor apabila tidak segera dimitigasi.`
+    );
+  } else {
+    implications.push(
+      `Komposisi sentimen positif (${formatIndonesianNumber(posPct)}%) dan negatif (${formatIndonesianNumber(negPct)}%) menunjukkan persepsi publik yang cukup berimbang namun masih memiliki ruang perbaikan strategis.`
+    );
+  }
+
+  implications.push(
+    negCount > 0
+      ? `Prioritas rekomendasi bagi manajemen adalah mempertahankan standar pada ${
+          posThemes[0] || 'aspek unggulan layanan'
+        } sembari membenahi akar keluhan utama pada ${
+          negThemes[0] || 'kecepatan dan konsistensi pelayanan'
+        } agar daya saing brand semakin unggul dibanding kompetitor.`
+      : `Mempertahankan konsistensi pada ${
+          posThemes[0] || 'kualitas produk dan pelayanan'
+        } serta memperluas publikasi testimoni positif akan memperkuat posisi brand sebagai pilihan utama di pasar.`
+  );
+
+  return {
+    detected_industry: industry,
+    scope_title:
+      branch !== 'all'
+        ? `Ulasan Pelanggan — ${branch}`
+        : 'Seluruh ulasan pelanggan & kanal media',
+    total_sample: total,
+    date_range: dateRange,
+    sentiment: {
+      positive_percentage: posPct,
+      neutral_percentage: neuPct,
+      negative_percentage: negPct,
+    },
+    macro_narratives,
+    conclusions,
+    implications,
+  };
+}
+
+// Custom Label Pie Chart dengan garis penghubung persis seperti foto contoh
+const RADIAN = Math.PI / 180;
+const renderCustomPieLabel = (props: any) => {
+  const { cx, cy, midAngle, outerRadius, name, value } = props;
+  if (!value || value <= 0) return null;
+
+  const sin = Math.sin(-RADIAN * midAngle);
+  const cos = Math.cos(-RADIAN * midAngle);
+  const sx = cx + (outerRadius + 2) * cos;
+  const sy = cy + (outerRadius + 2) * sin;
+  const mx = cx + (outerRadius + 20) * cos;
+  const my = cy + (outerRadius + 20) * sin;
+  const ex = mx + (cos >= 0 ? 1 : -1) * 18;
+  const ey = my;
+  const textAnchor = cos >= 0 ? 'start' : 'end';
+  const formattedPct = `${formatIndonesianNumber(value)}%`;
+
+  // Untuk label pendek "Netral" tampilkan satu baris seperti di foto, lainnya 2 baris rapi
+  const isSingleLine = name === 'Netral';
+
+  return (
+    <g>
+      <path
+        d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`}
+        stroke="var(--chart-axis)"
+        strokeWidth={1.1}
+        fill="none"
+        opacity={0.75}
+      />
+      {isSingleLine ? (
+        <text
+          x={ex + (cos >= 0 ? 6 : -6)}
+          y={ey + 4}
+          textAnchor={textAnchor}
+          fill="var(--chart-tooltip-text)"
+          fontSize={12}
+          fontWeight={500}
+        >
+          {`${name}; ${formattedPct}`}
+        </text>
+      ) : (
+        <>
+          <text
+            x={ex + (cos >= 0 ? 6 : -6)}
+            y={ey - 2}
+            textAnchor={textAnchor}
+            fill="var(--chart-tooltip-text)"
+            fontSize={12}
+            fontWeight={500}
+          >
+            {`${name};`}
+          </text>
+          <text
+            x={ex + (cos >= 0 ? 6 : -6)}
+            y={ey + 13}
+            textAnchor={textAnchor}
+            fill="var(--chart-tooltip-text)"
+            fontSize={12}
+            fontWeight={600}
+          >
+            {formattedPct}
+          </text>
+        </>
+      )}
+    </g>
+  );
+};
 
 export default function RecommendationsPage() {
-  const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
-  const [hasReviews, setHasReviews] = useState<boolean | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [departmentFilter, setDepartmentFilter] = useState<string>('all');
-  const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [branch, setBranch] = useState('all');
+  const [period, setPeriod] = useState('all');
+  const [availableBranches, setAvailableBranches] = useState<string[]>([]);
+  const [totalReviews, setTotalReviews] = useState(0);
+  const [reportData, setReportData] = useState<RecommendationReportData | null>(null);
   const supabase = createClient();
 
-  useEffect(() => {
-    const checkData = async () => {
-      setLoading(true);
-      try {
-        let count = 0;
-        if (typeof window !== 'undefined') {
-          const local = localStorage.getItem('aksiva_local_reviews');
-          if (local) {
-            try {
-              const parsed = JSON.parse(local);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                count = parsed.length;
-              }
-            } catch {}
-          }
-        }
+  const loadRecommendationReport = useCallback(async () => {
+    setLoading(true);
+    setError('');
 
-        if (count === 0) {
+    try {
+      let allReviews: any[] = [];
+
+      // 1. Cek ulasan lokal terlebih dahulu
+      if (typeof window !== 'undefined') {
+        const local = localStorage.getItem('aksiva_local_reviews');
+        if (local) {
           try {
-            const { count: dbCount } = await supabase
-              .from('reviews')
-              .select('*', { count: 'exact', head: true });
-            if (dbCount && dbCount > 0) {
-              count = dbCount;
+            const parsed = JSON.parse(local);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              allReviews = parsed;
             }
           } catch {}
         }
-
-        if (count > 0) {
-          setHasReviews(true);
-          const saved = localStorage.getItem('aksiva_recommendations_v1');
-          if (saved) {
-            setRecommendations(JSON.parse(saved));
-          } else {
-            setRecommendations(DEFAULT_RECOMMENDATIONS);
-          }
-        } else {
-          setHasReviews(false);
-          setRecommendations([]);
-        }
-      } catch (e) {
-        setHasReviews(false);
-      } finally {
-        setLoading(false);
       }
-    };
 
-    checkData();
-  }, []);
+      // 2. Cek Supabase jika sesi login aktif
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
 
-  const updateStatus = (id: string, newStatus: 'pending' | 'in_progress' | 'completed') => {
-    const updated = recommendations.map((item) =>
-      item.id === id ? { ...item, status: newStatus } : item
-    );
-    setRecommendations(updated);
-    try {
-      localStorage.setItem('aksiva_recommendations_v1', JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Failed saving to localStorage', e);
+        if (session?.user) {
+          const { data: dbReviews } = await supabase
+            .from('reviews')
+            .select('id, text, rating, date, branch, sentiment')
+            .eq('user_id', session.user.id)
+            .order('date', { ascending: false });
+
+          if (dbReviews && dbReviews.length > 0) {
+            allReviews = dbReviews;
+          }
+        }
+      } catch {}
+
+      if (allReviews.length === 0) {
+        setTotalReviews(0);
+        setAvailableBranches([]);
+        setReportData(null);
+        setLoading(false);
+        return;
+      }
+
+      const branches = Array.from(
+        new Set(
+          allReviews
+            .map((r) => (r.branch ? String(r.branch).trim() : ''))
+            .filter(Boolean)
+        )
+      );
+      setAvailableBranches(branches);
+
+      // Terapkan filter cabang & periode
+      let filtered = [...allReviews];
+      if (branch !== 'all') {
+        filtered = filtered.filter((r) => String(r.branch || '').trim() === branch);
+      }
+
+      if (period !== 'all') {
+        const now = new Date();
+        let cutoff: Date | null = null;
+        if (period === '30days') cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+        else if (period === '90days') cutoff = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+        else if (period === 'this_year') cutoff = new Date(now.getFullYear(), 0, 1);
+
+        if (cutoff) {
+          filtered = filtered.filter((r) => {
+            const d = new Date(r.date);
+            return !isNaN(d.getTime()) && d >= cutoff!;
+          });
+        }
+      }
+
+      setTotalReviews(filtered.length);
+
+      if (filtered.length === 0) {
+        setReportData(null);
+        setLoading(false);
+        return;
+      }
+
+      // 3. Coba panggil AI Backend FastAPI (/analyze-insights) untuk kesimpulan & implikasi berbasis Gemini
+      let aiLoaded = false;
+      try {
+        const res = await fetch('http://localhost:8000/analyze-insights', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            reviews: filtered.slice(0, 150).map((r) => ({
+              text: r.text,
+              rating: r.rating || 5,
+              branch: r.branch || 'Pusat',
+              date: r.date || new Date().toISOString(),
+              sentiment: r.sentiment || 'positive',
+            })),
+          }),
+        });
+
+        if (res.ok) {
+          const result = await res.json();
+          const summary = result?.overall_summary || result?.data?.overall_summary;
+          if (summary) {
+            setReportData({
+              detected_industry: result?.detected_industry || result?.data?.detected_industry || detectIndustryFromReviews(filtered),
+              scope_title:
+                branch !== 'all'
+                  ? `Ulasan Pelanggan — ${branch}`
+                  : 'Seluruh ulasan pelanggan & kanal media',
+              total_sample: summary.total_sample || filtered.length,
+              date_range: summary.date_range && summary.date_range !== 'Periode Pengambilan Sampel'
+                ? summary.date_range
+                : formatDateRange(filtered),
+              sentiment: {
+                positive_percentage: Number(summary.sentiment?.positive_percentage ?? 0),
+                neutral_percentage: Number(summary.sentiment?.neutral_percentage ?? 0),
+                negative_percentage: Number(summary.sentiment?.negative_percentage ?? 0),
+              },
+              macro_narratives: Array.isArray(summary.macro_narratives) ? summary.macro_narratives : [],
+              conclusions: Array.isArray(summary.conclusions) ? summary.conclusions : [],
+              implications: Array.isArray(summary.implications) ? summary.implications : [],
+            });
+            aiLoaded = true;
+          }
+        }
+      } catch {
+        // Fallback otomatis jika FastAPI belum aktif
+      }
+
+      if (!aiLoaded) {
+        setReportData(buildDynamicFallbackReport(filtered, branch, branches));
+      }
+    } catch (err: any) {
+      console.error('Error loading recommendations report:', err);
+      setError('Gagal memuat ringkasan rekomendasi & implikasi.');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, [branch, period, supabase]);
 
-  const resetToDefault = () => {
-    setRecommendations(DEFAULT_RECOMMENDATIONS);
-    try {
-      localStorage.removeItem('aksiva_recommendations_v1');
-    } catch (e) {}
-  };
+  useEffect(() => {
+    loadRecommendationReport();
+  }, [loadRecommendationReport]);
 
-  const filtered = recommendations.filter((item) => {
-    const matchDept = departmentFilter === 'all' || item.department === departmentFilter;
-    const matchCat = categoryFilter === 'all' || item.category === categoryFilter;
-    return matchDept && matchCat;
-  });
+  const activeReport = reportData;
 
-  const total = recommendations.length;
-  const completed = recommendations.filter((r) => r.status === 'completed').length;
-  const inProgress = recommendations.filter((r) => r.status === 'in_progress').length;
-  const pending = recommendations.filter((r) => r.status === 'pending').length;
-  const progressPercent = Math.round((completed / total) * 100) || 0;
-
-  const getPriorityBadge = (priority: string) => {
-    switch (priority) {
-      case 'Kritis':
-        return 'bg-rose-950/60 text-rose-400 border-rose-800/60';
-      case 'Tinggi':
-        return 'bg-amber-950/60 text-amber-400 border-amber-800/60';
-      default:
-        return 'bg-blue-950/60 text-blue-400 border-blue-800/60';
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh]">
-        <div className="w-8 h-8 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mb-3"></div>
-        <p className="text-slate-400 text-sm font-medium">Memuat rekomendasi tindakan...</p>
-      </div>
-    );
-  }
-
-  if (!hasReviews) {
-    return (
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 sm:p-14 text-center shadow-sm max-w-xl mx-auto my-12 transition-colors">
-        <div className="w-16 h-16 bg-blue-950/60 text-blue-400 border border-blue-800/60 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-inner">
-          <Target className="w-8 h-8" />
-        </div>
-        <h3 className="text-lg font-extrabold text-white mb-2">Belum Ada Rekomendasi Tindakan</h3>
-        <p className="text-xs text-slate-400 mb-6 leading-relaxed max-w-md mx-auto">
-          Matriks inisiatif taktis dan mitigasi risiko akan digenerate secara otomatis setelah Anda mengunggah file dataset ulasan (CSV).
-        </p>
-        <Link
-          href="/dashboard/upload"
-          className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-xl hover:bg-blue-500 font-bold text-xs transition shadow-md shadow-blue-600/25 cursor-pointer"
-        >
-          <UploadCloud className="w-4 h-4" />
-          <span>Unggah Dataset CSV Sekarang</span>
-        </Link>
-      </div>
-    );
-  }
+  // Urutan slice disesuaikan agar orientasi visual Pie Chart sama persis seperti foto referensi
+  const pieData = activeReport
+    ? [
+        {
+          name: 'Sentimen Positif',
+          value: activeReport.sentiment.positive_percentage,
+          color: PIE_COLORS.positive,
+        },
+        {
+          name: 'Sentimen Negatif',
+          value: activeReport.sentiment.negative_percentage,
+          color: PIE_COLORS.negative,
+        },
+        {
+          name: 'Netral',
+          value: activeReport.sentiment.neutral_percentage,
+          color: PIE_COLORS.neutral,
+        },
+      ].filter((item) => item.value > 0)
+    : [];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto pb-16 print:p-0 print:space-y-4">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-6 print:border-none print:pb-2">
+    <div className="space-y-6 max-w-6xl mx-auto pb-16 print:p-0 print:space-y-4">
+      {/* Header Kontrol Halaman */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5 print:hidden">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="text-[10px] uppercase tracking-wider font-extrabold text-blue-400 bg-blue-950/60 px-2.5 py-0.5 rounded-full border border-blue-800/60 flex items-center gap-1.5">
               <Sparkles className="w-3 h-3 text-blue-400" />
-              <span>AI Action Planner</span>
+              <span>Kesimpulan & Implikasi Eksekutif</span>
             </span>
-            <span className="text-slate-700">•</span>
-            <span className="text-xs text-slate-400 font-semibold">C-Level Priority Matrix</span>
+            {activeReport && (
+              <>
+                <span className="text-slate-700">•</span>
+                <span className="text-xs text-slate-400 font-semibold flex items-center gap-1">
+                  <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{activeReport.detected_industry}</span>
+                </span>
+              </>
+            )}
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Rekomendasi Tindakan Strategis & Mitigasi Risiko
+            Rekomendasi, Kesimpulan & Implikasi
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Matriks inisiatif terarah berbasis anomali ulasan pelanggan, siap didelegasikan ke tim operasional, PR, dan produk.
+            Ringkasan proporsi sentimen, kesimpulan utama, serta implikasi strategis bisnis dalam format laporan eksekutif.
           </p>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
-            onClick={resetToDefault}
-            className="px-3 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1.5"
-            title="Kembalikan status awal rencana kerja"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset Demo</span>
-          </button>
-          <button
+            type="button"
             onClick={() => window.print()}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+            disabled={!activeReport}
+            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-xl text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Cetak Action Plan</span>
+            <span>Cetak / PDF</span>
           </button>
         </div>
       </div>
 
-      {/* KPI Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Progress Bar Overall */}
-        <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-              <span>Tingkat Eksekusi</span>
-              <Target className="w-4 h-4 text-blue-400" />
-            </div>
-            <div className="text-2xl font-black text-white tracking-tight">
-              {progressPercent}%
-            </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              {completed} dari {total} inisiatif diselesaikan
-            </p>
-          </div>
-          <div className="w-full bg-slate-800 h-2 rounded-full overflow-hidden mt-4">
-            <div
-              className="h-full bg-blue-600 rounded-full transition-all duration-500"
-              style={{ width: `${progressPercent}%` }}
-            ></div>
-          </div>
-        </div>
-
-        {/* In Progress */}
-        <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-            <span>Sedang Dijalankan</span>
-            <Clock className="w-4 h-4 text-amber-400" />
-          </div>
-          <div className="text-2xl font-black text-amber-400 tracking-tight">
-            {inProgress}
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">Membutuhkan pemantauan berkala</p>
-        </div>
-
-        {/* Pending Action */}
-        <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-            <span>Belum Dimulai</span>
-            <ShieldAlert className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="text-2xl font-black text-rose-400 tracking-tight">
-            {pending}
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">Perlu alokasi penanggung jawab</p>
-        </div>
-
-        {/* Quick Wins */}
-        <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">
-            <span>Quick Wins Tersedia</span>
-            <Zap className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="text-2xl font-black text-emerald-400 tracking-tight">
-            {recommendations.filter((r) => r.category === 'quick_win').length}
-          </div>
-          <p className="text-xs text-slate-400 mt-0.5">Dampak tinggi, waktu &lt; 30 hari</p>
-        </div>
-      </div>
-
-      {/* Filter Matrix Bar */}
-      <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-4 print:hidden">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-400">
-            <Filter className="w-3.5 h-3.5 text-slate-500" />
-            <span>Filter Kategori:</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              { id: 'all', label: 'Semua Kategori' },
-              { id: 'quick_win', label: 'Quick Wins' },
-              { id: 'strategic', label: 'Strategis' },
-              { id: 'operational', label: 'Operasional' },
-            ].map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => setCategoryFilter(cat.id)}
-                className={`px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  categoryFilter === cat.id
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-slate-950 border border-slate-800 text-slate-300 hover:bg-slate-800'
-                }`}
+      {/* Filter Bar */}
+      {totalReviews > 0 && (
+        <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-4 print:hidden">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                Filter Waktu
+              </label>
+              <select
+                value={period}
+                onChange={(e) => setPeriod(e.target.value)}
+                className="text-xs bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 font-semibold text-slate-200 focus:ring-2 focus:ring-blue-500"
               >
-                {cat.label}
-              </button>
-            ))}
+                <option value="all">Semua Waktu</option>
+                <option value="30days">30 Hari Terakhir</option>
+                <option value="90days">90 Hari Terakhir</option>
+                <option value="this_year">Tahun Berjalan</option>
+              </select>
+            </div>
+
+            {availableBranches.length > 0 && (
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                  Filter Cabang / Unit
+                </label>
+                <select
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                  className="text-xs bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 font-semibold text-slate-200 focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="all">Semua Cabang ({availableBranches.length})</option>
+                  {availableBranches.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <Calendar className="w-3.5 h-3.5 text-slate-400" />
+            <span className="text-slate-400">Sampel Terfilter:</span>
+            <span className="px-2.5 py-0.5 bg-blue-950/60 border border-blue-800/60 text-blue-400 font-extrabold rounded-full">
+              n = {totalReviews}
+            </span>
           </div>
         </div>
+      )}
 
-        {/* Department Filter */}
-        <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-400">Departemen:</label>
-          <select
-            value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="text-xs bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 font-semibold text-slate-200 focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="all">Semua Tim</option>
-            <option value="Operasional">Operasional</option>
-            <option value="Customer Experience">Customer Experience</option>
-            <option value="Produk & QC">Produk & QC</option>
-            <option value="Legal & PR">Legal & PR</option>
-          </select>
+      {/* Loading State */}
+      {loading && (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-16 text-center shadow-xs">
+          <div className="w-10 h-10 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <p className="text-slate-300 text-sm font-semibold">
+            Menyusun ringkasan sentimen, kesimpulan, dan implikasi...
+          </p>
         </div>
-      </div>
+      )}
 
-      {/* Recommendations Cards Grid */}
-      <div className="space-y-4">
-        {filtered.map((item) => (
-          <div
-            key={item.id}
-            className={`bg-slate-900 rounded-2xl border p-5 sm:p-6 shadow-sm transition-all ${
-              item.status === 'completed'
-                ? 'border-emerald-800/60 bg-emerald-950/20'
-                : 'border-slate-800 hover:border-slate-700'
-            }`}
-          >
-            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-              <div className="space-y-2.5 flex-1">
-                {/* Meta Badges */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={`text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full border ${getPriorityBadge(
-                      item.priority
-                    )}`}
-                  >
-                    Prioritas {item.priority}
-                  </span>
+      {/* Error State */}
+      {error && !loading && (
+        <div className="bg-rose-950/40 border border-rose-900/60 rounded-2xl p-5 text-rose-300 text-xs flex items-center gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
 
-                  <span className="text-[10px] font-bold text-slate-300 bg-slate-950 px-2.5 py-0.5 rounded-full border border-slate-800 flex items-center gap-1">
-                    <Users className="w-3 h-3 text-slate-400" />
-                    <span>{item.department}</span>
-                  </span>
+      {/* Empty State jika belum unggah CSV */}
+      {!loading && !error && !activeReport && (
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-10 sm:p-14 text-center shadow-sm max-w-xl mx-auto my-8 transition-colors">
+          <div className="w-16 h-16 bg-blue-950/60 text-blue-400 border border-blue-800/60 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-inner">
+            <Target className="w-8 h-8" />
+          </div>
+          <h3 className="text-lg font-extrabold text-white mb-2">
+            Belum Ada Dataset Ulasan untuk Rekomendasi
+          </h3>
+          <p className="text-xs text-slate-400 mb-6 leading-relaxed max-w-md mx-auto">
+            Ringkasan sentimen, pie chart proporsi, Kesimpulan, dan Implikasi strategis akan otomatis disusun setelah Anda mengunggah file dataset ulasan (CSV).
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/dashboard/upload"
+              className="inline-flex items-center gap-2 bg-blue-600 text-white px-5 py-3 rounded-xl hover:bg-blue-500 font-bold text-xs transition shadow-md shadow-blue-600/25 cursor-pointer"
+            >
+              <UploadCloud className="w-4 h-4" />
+              <span>Unggah Dataset CSV Sekarang</span>
+            </Link>
+          </div>
+        </div>
+      )}
 
-                  <span className="text-[10px] font-bold text-indigo-300 bg-indigo-950/60 px-2.5 py-0.5 rounded-full border border-indigo-800/60">
-                    {item.category === 'quick_win'
-                      ? 'Quick Win'
-                      : item.category === 'strategic'
-                      ? 'Inisiatif Strategis'
-                      : 'Perbaikan Operasional'}
-                  </span>
-                </div>
+      {/* ===================================================================== */}
+      {/* KARTU LAPORAN EKSEKUTIF — TATA LETAK PERSIS SEPERTI FOTO REFERENSI    */}
+      {/* ===================================================================== */}
+      {!loading && !error && activeReport && (
+        <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-10 lg:p-12 shadow-sm transition-colors print:shadow-none print:border-none print:p-2">
+          {/* BARIS ATAS: Narasi Makro (Kiri) + Solid Pie Chart (Kanan) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            {/* Kolom Kiri: Poin Narasi dengan Garis Vertikal di Sisi Kiri */}
+            <div className="lg:col-span-5 border-l-2 border-slate-700 pl-5 sm:pl-6 py-2">
+              <ul className="space-y-4 text-sm sm:text-[15px] text-slate-200 leading-relaxed">
+                {activeReport.macro_narratives.map((text, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-slate-300 font-bold leading-relaxed select-none">•</span>
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-                {/* Title */}
-                <h3
-                  className={`text-base font-bold tracking-tight ${
-                    item.status === 'completed' ? 'text-slate-500 line-through' : 'text-white'
-                  }`}
-                >
-                  {item.title}
-                </h3>
-
-                {/* Description */}
-                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                  {item.description}
+            {/* Kolom Kanan: Judul Sampel + Pie Chart Solid dengan Leader Line */}
+            <div className="lg:col-span-7 flex flex-col items-center">
+              <div className="text-center mb-1">
+                <p className="text-xs sm:text-sm italic text-slate-400">
+                  Single Response, n={activeReport.total_sample}
                 </p>
-
-                {/* Root Cause & KPI Impact */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                  <div className="bg-rose-950/30 border border-rose-900/50 rounded-xl p-3 text-xs">
-                    <span className="font-bold text-rose-300 block mb-0.5 flex items-center gap-1">
-                      <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                      <span>Akar Masalah (Voice of Customer):</span>
-                    </span>
-                    <span className="text-rose-200">{item.rootCause}</span>
-                  </div>
-
-                  <div className="bg-emerald-950/30 border border-emerald-900/50 rounded-xl p-3 text-xs">
-                    <span className="font-bold text-emerald-300 block mb-0.5 flex items-center gap-1">
-                      <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Target Perbaikan KPI:</span>
-                    </span>
-                    <span className="text-emerald-200 font-medium">{item.impactKpi}</span>
-                  </div>
-                </div>
+                <h2 className="text-sm sm:text-base font-bold text-white leading-snug max-w-xs mx-auto mt-0.5">
+                  {activeReport.scope_title}
+                </h2>
               </div>
 
-              {/* Status Action Controls */}
-              <div className="flex flex-col items-start lg:items-end justify-between shrink-0 gap-3 border-t lg:border-t-0 pt-3 lg:pt-0 border-slate-800">
-                <span className="text-[10px] font-bold uppercase text-slate-400">
-                  Status Pelaksanaan
-                </span>
-
-                <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                  <button
-                    onClick={() => updateStatus(item.id, 'pending')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      item.status === 'pending'
-                        ? 'bg-rose-950 text-rose-300 border border-rose-800 shadow-xs'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    Belum
-                  </button>
-                  <button
-                    onClick={() => updateStatus(item.id, 'in_progress')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      item.status === 'in_progress'
-                        ? 'bg-amber-950 text-amber-300 border border-amber-800 shadow-xs'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    Berjalan
-                  </button>
-                  <button
-                    onClick={() => updateStatus(item.id, 'completed')}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1 ${
-                      item.status === 'completed'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    <Check className="w-3 h-3" />
-                    <span>Selesai</span>
-                  </button>
-                </div>
+              <div className="w-full h-[300px] sm:h-[320px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="52%"
+                      innerRadius={0}
+                      outerRadius="60%"
+                      startAngle={72}
+                      endAngle={432}
+                      paddingAngle={0}
+                      dataKey="value"
+                      stroke="none"
+                      labelLine={false}
+                      label={renderCustomPieLabel}
+                      isAnimationActive={false}
+                    >
+                      {pieData.map((entry, idx) => (
+                        <Cell key={`slice-${idx}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--chart-tooltip-bg)',
+                        borderColor: 'var(--chart-tooltip-border)',
+                        borderRadius: '0.75rem',
+                        fontSize: '12px',
+                        color: 'var(--chart-tooltip-text)',
+                      }}
+                      itemStyle={{ color: 'var(--chart-tooltip-text)' }}
+                      labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }}
+                      formatter={(value: any) => [`${formatIndonesianNumber(Number(value))}%`, 'Proporsi']}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
               </div>
             </div>
           </div>
-        ))}
-      </div>
+
+          {/* BARIS BAWAH: Dua Kolom — Kesimpulan (Kiri) & Implikasi (Kanan) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 lg:gap-14 mt-10 pt-8 border-t border-slate-800/80">
+            {/* Kolom Kiri: Kesimpulan */}
+            <div className="flex flex-col">
+              <div className="flex justify-center mb-6">
+                <div className="w-full max-w-[260px] text-center py-2.5 px-6 rounded-xl border border-slate-700 bg-slate-950/60 shadow-2xs">
+                  <h3 className="text-sm sm:text-base font-semibold text-white tracking-wide">
+                    Kesimpulan
+                  </h3>
+                </div>
+              </div>
+
+              <ul className="space-y-3 text-sm sm:text-[15px] text-slate-200 leading-relaxed">
+                {activeReport.conclusions.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-slate-300 font-bold leading-relaxed select-none">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Kolom Kanan: Implikasi */}
+            <div className="flex flex-col">
+              <div className="flex justify-center mb-6">
+                <div className="w-full max-w-[260px] text-center py-2.5 px-6 rounded-xl border border-slate-700 bg-slate-950/60 shadow-2xs">
+                  <h3 className="text-sm sm:text-base font-semibold text-white tracking-wide">
+                    Implikasi
+                  </h3>
+                </div>
+              </div>
+
+              <ul className="space-y-3 text-sm sm:text-[15px] text-slate-200 leading-relaxed">
+                {activeReport.implications.map((item, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5">
+                    <span className="text-slate-300 font-bold leading-relaxed select-none">•</span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

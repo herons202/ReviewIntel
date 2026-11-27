@@ -3,12 +3,10 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  Sparkles,
   Printer,
   AlertTriangle,
   Lightbulb,
   UploadCloud,
-  Database,
   Building2,
   Calendar,
   Share2,
@@ -81,160 +79,6 @@ interface InsightResponseData {
   channels: ChannelData[];
 }
 
-// Data Demo Multi-Channel (Studi Kasus Antam n=297 - Executive Slide Format)
-const ANTAM_DEMO_DATA: InsightResponseData = {
-  detected_industry: 'Antam / Retail Produk Logam Mulia',
-  overall_summary: {
-    total_sample: 297,
-    date_range: '9 Desember 2024 – 19 Januari 2025',
-    sentiment: {
-      positive_percentage: 38.05,
-      neutral_percentage: 57.24,
-      negative_percentage: 4.71,
-    },
-    macro_narratives: [
-      'Jika dilakukan pengambilan sample percakapan/narasi di berbagai media sosial dan website (portal berita), sentimen negatif terkait LM Antam berada pada kisaran <5%, sentimen netral sekitar 57,24%, dan sentimen positif sebesar 38,05%.',
-      'Perhitungan tersebut didasarkan pengambilan sampel pada rentang 9 Desember 2024 – 19 Januari 2025 di Facebook, Instagram, TikTok, Twitter/X, YouTube, dan berbagai website portal berita nasional.',
-      'Narasi netral mendominasi sebagai saluran referensi kurs harian dan tren komoditas, sementara narasi positif dipicu oleh literasi investasi aman dan fitur verifikasi keaslian (CertiCard).',
-    ],
-    conclusions: [
-      'Secara umum, sentimen positif terhadap LM Antam terkait edukasi cek keaslian fisik/digital, literasi portofolio lindung nilai inflasi, serta kepraktisan fitur Brankas LM.',
-      'Sentimen negatif terkonsentrasi pada pemberitaan kasus hukum oknum eks-karyawan (Budi Said) dan kekhawatiran maraknya produk palsu pihak ketiga, yang tidak merefleksikan kualitas manufaktur emas.',
-      'Pemberitaan netral berkutat pada fluktuasi harga spot emas harian dan komparasi bobot gramatur dengan produsen kompetitor.',
-    ],
-    implications: [
-      'Rasio sentimen positif berbanding negatif yang mencapai 8:1 mengindikasikan tingkat kepercayaan pasar ritel dan institusional yang sangat tangguh terhadap kredibilitas brand LM Antam.',
-      'Tingginya organic reach dan reposting informasi harga Antam di akun non-resmi membuktikan posisi pasar sebagai patokan acuan (benchmark) emas nasional yang tak tergantikan.',
-      'Perlu akselerasi kampanye public education resmi mengenai cara verifikasi CertiEye demi menekan residu kekhawatiran peredaran emas tiruan.',
-    ],
-  },
-  channels: [
-    {
-      platform: 'Media Sosial - Facebook',
-      platform_id: 'facebook',
-      sample_count: 50,
-      sentiment: { positive: 54.0, neutral: 40.0, negative: 6.0 },
-      narratives: {
-        positive: [
-          'Edukasi cara membedakan emas Antam asli vs palsu untuk mencegah kerugian.',
-          'Literasi menabung emas batangan bertahap lebih stabil dibanding kas tunai.',
-          'Komunitas buyer mengajak mulai akumulasi emas pecahan 1-5 gram.',
-          'Penegakan hukum kasus pemalsuan dianggap transparan dan tegas.',
-        ],
-        neutral: [
-          'Update pergerakan harga emas harian dan prediksi penutupan pasar.',
-          'Diskusi perbandingan alokasi dana antara tanah versus emas batangan.',
-          'Ide penggunaan kepingan emas tematik sebagai mahar pernikahan dan hadiah.',
-        ],
-        negative: [
-          'Keresahan peredaran keping emas tiruan di marketplace tidak resmi.',
-          'Mantan oknum internal tersandung manipulasi dokumen transaksi.',
-          'Keluhan antrean fisik saat program buyback di butik tertentu.',
-        ],
-      },
-    },
-    {
-      platform: 'Media Sosial - YouTube',
-      platform_id: 'youtube',
-      sample_count: 31,
-      sentiment: { positive: 29.03, neutral: 67.74, negative: 3.23 },
-      narratives: {
-        positive: [
-          'Unboxing dan review kemasan CertiCard edisi tematik Imlek dan Idul Fitri.',
-          'Rekomendasi pembentukan Bullion Bank untuk memperkuat likuiditas.',
-          'Tutorial praktis mendapatkan stok kuota saat butik online restock.',
-        ],
-        neutral: [
-          'Analisis teknikal grafik pergerakan emas global menjelang rilis inflasi AS.',
-          'Kompilasi berita perbandingan selisih spread buyback Antam vs Pegadaian.',
-        ],
-        negative: [
-          'Komentar kekhawatiran kasus sengketa hukum mempengaruhi nama baik korporasi.',
-        ],
-      },
-    },
-    {
-      platform: 'Portal Berita & Media Website',
-      platform_id: 'website',
-      sample_count: 51,
-      sentiment: { positive: 25.49, neutral: 70.59, negative: 3.92 },
-      narratives: {
-        positive: [
-          'Rilis kinerja keuangan positif dan rekor penjualan tonase emas tahun berjalan.',
-          'Putusan kasasi peradilan yang menegaskan posisi hukum dan integritas Antam.',
-          'Inovasi layanan COD dan proteksi asuransi pengiriman ke pelosok.',
-        ],
-        neutral: [
-          'Indeks harga harian LM Antam, UBS, dan Galeri 24 di berbagai gerai terpadu.',
-          'Analisa makroekonomi bank sentral terhadap cadangan devisa emas.',
-        ],
-        negative: [
-          'Liputan berkala proses hukum oknum internal di pengadilan tindak pidana korupsi.',
-        ],
-      },
-    },
-    {
-      platform: 'Media Sosial - Instagram',
-      platform_id: 'instagram',
-      sample_count: 51,
-      sentiment: { positive: 50.98, neutral: 43.14, negative: 5.88 },
-      narratives: {
-        positive: [
-          'Desain kepingan tematik estetis sangat disukai generasi muda untuk gift.',
-          'Testimoni kemudahan fitur BRANKAS LM untuk tabungan digital berkonversi fisik.',
-          'Informasi bahwa goresan minor pada lapisan plastik luar tidak merusak nilai buyback.',
-        ],
-        neutral: [
-          'Pengumuman jadwal pameran emas di pusat perbelanjaan kota-kota besar.',
-          'Perbedaan spesifikasi cetakan lama klasik (Retro) dengan model CertiCard baru.',
-        ],
-        negative: [
-          'Banyaknya akun tiruan (fake giveaway) yang mencatut identitas butik resmi.',
-          'Komplain kehabisan stok pecahan kecil (0.5 gr dan 1 gr) di butik online.',
-        ],
-      },
-    },
-    {
-      platform: 'Media Sosial - Twitter / X',
-      platform_id: 'twitter',
-      sample_count: 63,
-      sentiment: { positive: 28.57, neutral: 68.25, negative: 3.17 },
-      narratives: {
-        positive: [
-          'Cuitan apresiasi respon cepat customer support saat verifikasi CertiEye.',
-          'Konsensus netizen bahwa emas Antam adalah safe-haven mutlak saat geopolitik memanas.',
-        ],
-        neutral: [
-          'Bot update harga emas per jam di linimasa finansial Indonesia.',
-          'Diskusi perbandingan likuiditas reksadana pasar uang vs emas fisik.',
-        ],
-        negative: [
-          'Sarkasme warganet terhadap spread selisih harga jual dan harga beli kembali.',
-        ],
-      },
-    },
-    {
-      platform: 'Media Sosial - TikTok',
-      platform_id: 'tiktok',
-      sample_count: 51,
-      sentiment: { positive: 39.22, neutral: 54.9, negative: 5.88 },
-      narratives: {
-        positive: [
-          'Tren FYP challange menabung 1 gram emas per bulan bagi fresh graduate.',
-          'Demonstrasi cara scan QR CertiEye dengan kamera ponsel pintar.',
-        ],
-        neutral: [
-          'Video perbandingan ukuran fisik emas Antam vs produsen swasta.',
-          'Vlog kunjungan ke Butik Emas LM di berbagai kota.',
-        ],
-        negative: [
-          'Komentar skeptis seputar skandal broker non-resmi yang sempat viral.',
-        ],
-      },
-    },
-  ],
-};
-
 const CHART_COLORS = {
   positive: '#10b981', // Emerald 500
   neutral: '#f59e0b',  // Amber 500
@@ -250,16 +94,9 @@ export default function InsightsPage() {
   const [availableBranches, setAvailableBranches] = useState<string[]>([]);
   const [totalReviews, setTotalReviews] = useState<number>(0);
   const [insightsData, setInsightsData] = useState<InsightResponseData | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState(false);
   const supabase = createClient();
 
   const fetchInsights = async () => {
-    if (isDemoMode) {
-      setInsightsData(ANTAM_DEMO_DATA);
-      setLoading(false);
-      return;
-    }
-
     try {
       setLoading(true);
       setError('');
@@ -416,9 +253,9 @@ export default function InsightsPage() {
 
   useEffect(() => {
     fetchInsights();
-  }, [period, branch, isDemoMode]);
+  }, [period, branch]);
 
-  const activeData = isDemoMode ? ANTAM_DEMO_DATA : insightsData;
+  const activeData = insightsData;
 
   const pieData = activeData?.overall_summary
     ? [
@@ -444,38 +281,38 @@ export default function InsightsPage() {
     switch (platformId) {
       case 'facebook':
         return (
-          <svg className="w-4 h-4 text-blue-600 fill-current" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-blue-500 fill-current" viewBox="0 0 24 24">
             <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
           </svg>
         );
       case 'youtube':
         return (
-          <svg className="w-4 h-4 text-red-600 fill-current" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-red-500 fill-current" viewBox="0 0 24 24">
             <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
           </svg>
         );
       case 'instagram':
         return (
-          <svg className="w-4 h-4 text-pink-600 fill-current" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-pink-500 fill-current" viewBox="0 0 24 24">
             <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
           </svg>
         );
       case 'twitter':
         return (
-          <svg className="w-4 h-4 text-slate-900 fill-current" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-slate-100 fill-current" viewBox="0 0 24 24">
             <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
           </svg>
         );
       case 'tiktok':
         return (
-          <svg className="w-4 h-4 text-slate-900 fill-current" viewBox="0 0 24 24">
+          <svg className="w-4 h-4 text-slate-100 fill-current" viewBox="0 0 24 24">
             <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 2.89 3.5 2.77 1.81-.02 3.25-1.54 3.3-3.36.03-4.66.01-9.33.02-13.99z" />
           </svg>
         );
       case 'website':
-        return <Globe className="w-4 h-4 text-indigo-600" />;
+        return <Globe className="w-4 h-4 text-indigo-400" />;
       default:
-        return <Globe className="w-4 h-4 text-slate-500" />;
+        return <Globe className="w-4 h-4 text-slate-400" />;
     }
   };
 
@@ -509,34 +346,8 @@ export default function InsightsPage() {
           </p>
         </div>
 
-        {/* Action Controls & Demo Switcher */}
+        {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2.5 print:hidden">
-          {/* Demo Toggle Switcher */}
-          <div className="bg-slate-900 p-1 rounded-xl flex items-center border border-slate-800">
-            <button
-              onClick={() => setIsDemoMode(false)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                !isDemoMode
-                  ? 'bg-slate-800 text-blue-400 shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Dataset Internal</span>
-            </button>
-            <button
-              onClick={() => setIsDemoMode(true)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                isDemoMode
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>Studi Kasus Antam (n=297)</span>
-            </button>
-          </div>
-
           {/* Export / Print Button */}
           <button
             onClick={() => window.print()}
@@ -548,8 +359,8 @@ export default function InsightsPage() {
         </div>
       </div>
 
-      {/* Filter Bar (Ketika mode Dataset Internal) */}
-      {!isDemoMode && (
+      {/* Filter Bar */}
+      {totalReviews > 0 && (
         <div className="bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-xs flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex flex-wrap items-center gap-3">
             <div>
@@ -600,12 +411,12 @@ export default function InsightsPage() {
 
       {/* Loading State */}
       {loading && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-16 text-center shadow-xs">
-          <div className="w-12 h-12 border-3 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <h3 className="text-base font-bold text-slate-900 mb-1">
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-16 text-center shadow-xs transition-colors">
+          <div className="w-12 h-12 border-3 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <h3 className="text-base font-bold text-white mb-1">
             Sedang Mensintesis Narasi Sentimen Multi-Platform...
           </h3>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
             AI Aksiva sedang membedah narasi opini publik, mendeteksi polarisasi sentimen per kanal, dan menyusun implikasi strategis.
           </p>
         </div>
@@ -613,16 +424,16 @@ export default function InsightsPage() {
 
       {/* Error State */}
       {error && !loading && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-700 text-xs shadow-xs">
-          <div className="font-bold mb-1 flex items-center gap-1.5 text-sm">
-            <AlertTriangle className="w-4 h-4 text-rose-600 inline mr-1" /> Gagal Memuat Analisis
+        <div className="bg-rose-950/40 border border-rose-900/60 rounded-2xl p-6 text-rose-300 text-xs shadow-xs">
+          <div className="font-bold mb-1 flex items-center gap-1.5 text-sm text-rose-200">
+            <AlertTriangle className="w-4 h-4 text-rose-400 inline mr-1" /> Gagal Memuat Analisis
           </div>
           <p>{error}</p>
         </div>
       )}
 
       {/* JIKA DATASET BELUM DIUNGGAH */}
-      {!loading && !isDemoMode && (!activeData || totalReviews === 0) && (
+      {!loading && (!activeData || totalReviews === 0) && (
         <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 sm:p-14 text-center shadow-xl space-y-6 transition-colors">
           <div className="w-18 h-18 mx-auto rounded-3xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shadow-inner">
             <Lightbulb className="w-9 h-9" />
@@ -645,14 +456,6 @@ export default function InsightsPage() {
               <UploadCloud className="w-4 h-4" />
               <span>Unggah File CSV Sekarang</span>
             </Link>
-
-            <button
-              onClick={() => setIsDemoMode(true)}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-amber-300" />
-              <span>Lihat Contoh Studi Kasus Antam (Demo)</span>
-            </button>
           </div>
         </div>
       )}
@@ -721,10 +524,21 @@ export default function InsightsPage() {
                         dataKey="value"
                       >
                         {pieData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                          <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--chart-cell-stroke)" strokeWidth={2} />
                         ))}
                       </Pie>
-                      <Tooltip contentStyle={{ backgroundColor: '#020617', borderColor: '#334155', borderRadius: '12px', color: '#fff', fontSize: '12px' }} formatter={(value: any) => `${value}%`} />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          borderColor: 'var(--chart-tooltip-border)',
+                          borderRadius: '12px',
+                          color: 'var(--chart-tooltip-text)',
+                          fontSize: '12px',
+                        }}
+                        itemStyle={{ color: 'var(--chart-tooltip-text)' }}
+                        labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }}
+                        formatter={(value: any) => `${value}%`}
+                      />
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">

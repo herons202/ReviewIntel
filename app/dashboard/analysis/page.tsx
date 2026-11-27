@@ -362,7 +362,7 @@ export default function AnalysisPage() {
 
       {/* Executive Intelligence Summary Banner */}
       {executiveSummary && (
-        <div className="relative overflow-hidden p-6 rounded-2xl bg-linear-to-r from-blue-900 via-indigo-950 to-slate-900 text-white border border-slate-800 shadow-lg">
+        <div className="aksiva-summary-banner relative overflow-hidden p-6 rounded-2xl bg-linear-to-r from-blue-900 via-indigo-950 to-slate-900 text-white border border-slate-800 shadow-lg">
           <div className="flex items-start gap-3.5 relative z-10">
             <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300 flex items-center justify-center shrink-0 mt-0.5">
               <Sparkles className="w-4 h-4" />
@@ -577,7 +577,7 @@ export default function AnalysisPage() {
 
       {/* Drilldown Quote Modal */}
       {drilldownModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden">
             <div className="p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950">
               <h3 className="font-bold text-white text-sm">{drilldownModal.title}</h3>

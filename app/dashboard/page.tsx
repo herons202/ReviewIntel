@@ -438,17 +438,19 @@ export default function DashboardPage() {
                         dataKey="value"
                       >
                         {sentimentData.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} stroke="#0f172a" strokeWidth={2} />
+                          <Cell key={`cell-${index}`} fill={entry.color} stroke="var(--chart-cell-stroke)" strokeWidth={2} />
                         ))}
                       </Pie>
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#334155',
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          borderColor: 'var(--chart-tooltip-border)',
                           borderRadius: '0.75rem',
                           fontSize: '11px',
-                          color: '#f8fafc',
+                          color: 'var(--chart-tooltip-text)',
                         }}
+                        itemStyle={{ color: 'var(--chart-tooltip-text)' }}
+                        labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
@@ -517,17 +519,19 @@ export default function DashboardPage() {
                           <stop offset="95%" stopColor="#f43f5e" stopOpacity={0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                      <XAxis dataKey="date" stroke="#64748b" fontSize={10} tickLine={false} />
-                      <YAxis stroke="#64748b" fontSize={10} tickLine={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                      <XAxis dataKey="date" stroke="var(--chart-axis)" fontSize={10} tickLine={false} />
+                      <YAxis stroke="var(--chart-axis)" fontSize={10} tickLine={false} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#334155',
+                          backgroundColor: 'var(--chart-tooltip-bg)',
+                          borderColor: 'var(--chart-tooltip-border)',
                           borderRadius: '0.75rem',
                           fontSize: '11px',
-                          color: '#f8fafc',
+                          color: 'var(--chart-tooltip-text)',
                         }}
+                        itemStyle={{ color: 'var(--chart-tooltip-text)' }}
+                        labelStyle={{ color: 'var(--chart-tooltip-text)', fontWeight: 700 }}
                       />
                       <Area
                         type="monotone"

@@ -38,7 +38,7 @@ export function DashboardSidebar() {
         {/* Brand Header */}
         <Link href="/dashboard" className="flex items-center gap-3 px-2 py-3 mb-6 group">
           <div className="relative">
-            <div className="w-10 h-10 bg-linear-to-tr from-blue-600 via-indigo-600 to-sky-400 rounded-xl flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform duration-200">
+            <div className="aksiva-brand-badge w-10 h-10 bg-linear-to-tr from-blue-600 via-indigo-600 to-sky-400 rounded-xl flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform duration-200">
               <span className="text-white font-black text-xl tracking-tight">A</span>
             </div>
             <span className="absolute -bottom-1 -right-1 w-3 h-3 bg-emerald-500 border-2 border-slate-950 rounded-full"></span>

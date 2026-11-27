@@ -9,16 +9,21 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
 
   useEffect(() => {
     setMounted(true);
-    const saved = localStorage.getItem('aksiva_theme') as 'dark' | 'light' | null;
-    if (saved === 'light') {
-      setTheme('light');
-      document.documentElement.classList.add('light');
-      document.documentElement.classList.remove('dark');
-    } else {
-      setTheme('dark');
-      document.documentElement.classList.add('dark');
-      document.documentElement.classList.remove('light');
-    }
+    const syncTheme = () => {
+      const saved = localStorage.getItem('aksiva_theme') as 'dark' | 'light' | null;
+      if (saved === 'light') {
+        setTheme('light');
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
+      } else {
+        setTheme('dark');
+        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+      }
+    };
+    syncTheme();
+    window.addEventListener('aksiva-theme-change', syncTheme);
+    return () => window.removeEventListener('aksiva-theme-change', syncTheme);
   }, []);
 
   const toggleTheme = () => {
@@ -33,6 +38,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       document.documentElement.classList.add('dark');
       document.documentElement.classList.remove('light');
     }
+    window.dispatchEvent(new Event('aksiva-theme-change'));
   };
 
   if (!mounted) {

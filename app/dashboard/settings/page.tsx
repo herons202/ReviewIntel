@@ -38,6 +38,12 @@ export default function SettingsPage() {
         setTheme(savedTheme);
       }
 
+      const handleThemeSync = () => {
+        const current = localStorage.getItem('aksiva_theme') as 'dark' | 'light' | null;
+        setTheme(current === 'light' ? 'light' : 'dark');
+      };
+      window.addEventListener('aksiva-theme-change', handleThemeSync);
+
       const savedConfig = localStorage.getItem('aksiva_system_settings');
       if (savedConfig) {
         const parsed = JSON.parse(savedConfig);
@@ -48,6 +54,8 @@ export default function SettingsPage() {
         if (parsed.slackWebhook) setSlackWebhook(parsed.slackWebhook);
         if (parsed.dailyDigest !== undefined) setDailyDigest(parsed.dailyDigest);
       }
+
+      return () => window.removeEventListener('aksiva-theme-change', handleThemeSync);
     } catch (e) {
       console.warn('Could not read settings from localStorage', e);
     }
@@ -63,6 +71,7 @@ export default function SettingsPage() {
       document.documentElement.classList.add('dark');
       document.documentElement.classList.remove('light');
     }
+    window.dispatchEvent(new Event('aksiva-theme-change'));
   };
 
   const handleSave = () => {
@@ -385,7 +394,7 @@ export default function SettingsPage() {
 
       {/* Modal Konfirmasi Reset */}
       {showResetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-slate-900 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-slate-800 animate-in fade-in zoom-in-95">
             <div className="w-10 h-10 rounded-xl bg-rose-950/60 border border-rose-900/60 flex items-center justify-center text-rose-400">
               <AlertTriangle className="w-5 h-5" />
